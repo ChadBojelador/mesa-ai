@@ -13,6 +13,7 @@ Every role's screens are built: customer ordering and live tracking, cashier POS
 | Ordering API | Done |
 | Customer UI | Done (unverified against live DB) |
 | Cashier POS | Done except cancel and printed receipt (unverified against live DB) |
+| Online payment gateway | Not done (Phase 2). Payment is counter-only: cash or GCash, confirmed by the cashier |
 | Kitchen Display | Done (unverified against live DB) |
 | Order tracking | Done (live broadcast unverified) |
 | Unpaid order expiry | Done (server job every minute) |
@@ -38,6 +39,7 @@ Every role's screens are built: customer ordering and live tracking, cashier POS
 - [x] Auto-expire unpaid orders job
 - [ ] Cashier cancel of an unpaid order
 - [ ] Printable receipt
+- [ ] Online payment gateway (e.g. PayMongo): not done, Phase 2. Payment is counter-only for this release
 - [x] Analytics functions (sales, gross profit, peak hours, cashier metrics, kitchen performance)
 - [x] Estimated wait time
 - [ ] Polish: add-on suggestions (optional)

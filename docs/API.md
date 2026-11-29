@@ -295,6 +295,8 @@ Looks up one order after a QR scan. Returns `{ "order": { ... }, "scannedAt": "<
 
 GCash uses `"method": "gcash"` and `"referenceNumber"` (4-40 letters, digits or dashes) instead of `amountTendered`.
 
+> **Online payment gateway: not done (Phase 2).** Every payment is taken at the counter and confirmed by a cashier through this endpoint. No payment gateway (e.g. PayMongo) is integrated, and no webhook endpoint exists. The `online` payment method is reserved in the schema and in the analytics filters, but nothing creates online payments yet, so their counts stay 0.
+
 **Success:** `201`
 
 ```json

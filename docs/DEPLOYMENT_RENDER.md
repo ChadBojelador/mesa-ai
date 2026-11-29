@@ -66,6 +66,10 @@ The general release checklist is in [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLI
 - **Order expiry while asleep** is handled by Supabase Cron (step 1). The API's own timer resumes when it wakes up. The two can run at the same time without harm.
 - **Logs** are kept only briefly on the free plan. Set `ERROR_MONITOR_WEBHOOK_URL` if you need lasting error alerts.
 
+## Not included in this release
+
+- **Online payment gateway: not done (Phase 2).** Customers can't pay from their phones. Every order is paid at the counter, in cash or GCash, and a cashier confirms it on the POS. No PayMongo (or other gateway) keys, webhooks or callback URLs need to be set up on Render.
+
 ## Later deploys
 
 `autoDeploy` is on for both services, so every push to the deployed branch rebuilds them. When a release adds a migration, apply it in Supabase **before** merging. Server code that calls a new or changed RPC fails until the database has it.
