@@ -173,8 +173,9 @@ export function TableManagement() {
 
           <div className="panel-header-right">
             <input
-              type="text"
               className="search-input"
+              type="search"
+              aria-label="Search tables by code or label"
               placeholder="Search code or label…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}

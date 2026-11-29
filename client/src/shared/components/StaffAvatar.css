@@ -1,0 +1,46 @@
+.staff-avatar {
+  --staff-avatar-size: 2.5rem;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: var(--staff-avatar-size);
+  height: var(--staff-avatar-size);
+  overflow: hidden;
+  border-radius: var(--radius, 0);
+  background: #2a2a28;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  vertical-align: middle;
+}
+
+.staff-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+}
+
+.staff-avatar-initials {
+  font-family: var(--font-sans);
+  font-size: calc(var(--staff-avatar-size) * 0.36);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #e8e6df;
+  font-variant-numeric: lining-nums;
+}
+
+.staff-avatar--xs { --staff-avatar-size: 1.5rem; }
+.staff-avatar--sm { --staff-avatar-size: 2rem; }
+.staff-avatar--md { --staff-avatar-size: 2.5rem; }
+.staff-avatar--lg { --staff-avatar-size: 3.5rem; }
+.staff-avatar--xl { --staff-avatar-size: 6rem; }
+
+/* Initials never drop below the 0.75rem type floor. */
+.staff-avatar--xs .staff-avatar-initials,
+.staff-avatar--sm .staff-avatar-initials {
+  font-size: 0.75rem;
+}
+
+.st-shell--light .staff-avatar {
+  border-color: rgba(0, 0, 0, 0.18);
+}

@@ -44,6 +44,12 @@ const STATUS_LABELS = {
   expired: 'Expired',
 }
 
+// camelCase keys from the API (inProgress) shown as words (In progress).
+function formatOutcomeLabel(status) {
+  const words = String(status).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
 export function AnalyticsReports({
   filter,
   subView,
@@ -175,6 +181,11 @@ export function AnalyticsReports({
   function sortIndicator(key) {
     if (engSortKey !== key) return ''
     return engSortDir === 'asc' ? ' ▲' : ' ▼'
+  }
+
+  function ariaSortFor(key) {
+    if (engSortKey !== key) return 'none'
+    return engSortDir === 'asc' ? 'ascending' : 'descending'
   }
 
   function handleSelectMenuItem(item) {
@@ -373,7 +384,7 @@ export function AnalyticsReports({
               <div className="kpi-grid kpi-grid--compact">
                 {Object.entries(data.performance.orderOutcomes).map(([status, count]) => (
                   <div key={status} className="kpi-cell">
-                    <span className="kpi-label">{status.charAt(0).toUpperCase() + status.slice(1)}</span>
+                    <span className="kpi-label">{formatOutcomeLabel(status)}</span>
                     <strong className="kpi-value">{count}</strong>
                   </div>
                 ))}
@@ -463,7 +474,7 @@ export function AnalyticsReports({
               Export Orders CSV
             </button>
             <button type="button" className="action-pill" onClick={handlePrintReport}>
-              Print Editorial Report
+              Print report
             </button>
           </div>
         </div>
@@ -543,20 +554,30 @@ export function AnalyticsReports({
                 <thead>
                   <tr>
                     <th>Item</th>
-                    <th className="sortable-th" onClick={() => handleEngSort('unitsSold')}>
-                      Units Sold{sortIndicator('unitsSold')}
+                    <th aria-sort={ariaSortFor('unitsSold')}>
+                      <button type="button" className="sort-button" onClick={() => handleEngSort('unitsSold')}>
+                        Units Sold{sortIndicator('unitsSold')}
+                      </button>
                     </th>
-                    <th className="sortable-th" onClick={() => handleEngSort('grossSales')}>
-                      Gross Sales{sortIndicator('grossSales')}
+                    <th aria-sort={ariaSortFor('grossSales')}>
+                      <button type="button" className="sort-button" onClick={() => handleEngSort('grossSales')}>
+                        Gross Sales{sortIndicator('grossSales')}
+                      </button>
                     </th>
-                    <th className="sortable-th" onClick={() => handleEngSort('grossProfit')}>
-                      Gross Profit{sortIndicator('grossProfit')}
+                    <th aria-sort={ariaSortFor('grossProfit')}>
+                      <button type="button" className="sort-button" onClick={() => handleEngSort('grossProfit')}>
+                        Gross Profit{sortIndicator('grossProfit')}
+                      </button>
                     </th>
-                    <th className="sortable-th" onClick={() => handleEngSort('unitGrossProfit')}>
-                      Unit Gross Profit{sortIndicator('unitGrossProfit')}
+                    <th aria-sort={ariaSortFor('unitGrossProfit')}>
+                      <button type="button" className="sort-button" onClick={() => handleEngSort('unitGrossProfit')}>
+                        Unit Gross Profit{sortIndicator('unitGrossProfit')}
+                      </button>
                     </th>
-                    <th className="sortable-th" onClick={() => handleEngSort('grossMarginPct')}>
-                      Gross Margin %{sortIndicator('grossMarginPct')}
+                    <th aria-sort={ariaSortFor('grossMarginPct')}>
+                      <button type="button" className="sort-button" onClick={() => handleEngSort('grossMarginPct')}>
+                        Gross Margin %{sortIndicator('grossMarginPct')}
+                      </button>
                     </th>
                     <th>Quadrant</th>
                   </tr>
@@ -576,7 +597,17 @@ export function AnalyticsReports({
                         style={{ cursor: 'pointer' }}
                       >
                         <td>
-                          <span className="top-item-name">{item.itemName}</span>
+                          <button
+                            type="button"
+                            className="row-select-button"
+                            aria-pressed={isSelected}
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              handleSelectMenuItem(item)
+                            }}
+                          >
+                            <span className="top-item-name">{item.itemName}</span>
+                          </button>
                           <span className="top-item-category">{item.categoryName}</span>
                         </td>
                         <td>{item.unitsSold}</td>
@@ -606,7 +637,7 @@ export function AnalyticsReports({
               Export CSV
             </button>
             <button type="button" className="action-pill" onClick={handlePrintReport}>
-              Print Editorial Report
+              Print report
             </button>
           </div>
         </div>
@@ -745,7 +776,7 @@ export function AnalyticsReports({
                   Export Cashier CSV
                 </button>
                 <button type="button" className="action-pill" onClick={handlePrintReport}>
-                  Print Editorial Report
+                  Print report
                 </button>
               </div>
             </>

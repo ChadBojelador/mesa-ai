@@ -8,6 +8,7 @@ import {
   setStaffStatus,
 } from '../../../shared/api/staffApi.js'
 import { StaffModal } from './StaffModal.jsx'
+import { StaffAvatar } from '../../../shared/components/StaffAvatar.jsx'
 
 export function StaffManagement() {
   const { staff: currentOperator, logout } = useAuth()
@@ -182,8 +183,9 @@ export function StaffManagement() {
             <option value="kitchen">Kitchen</option>
           </select>
           <input
-            type="text"
             className="search-input"
+            type="search"
+            aria-label="Search staff by name or email"
             placeholder="Search name or email…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -232,6 +234,7 @@ export function StaffManagement() {
                   >
                     <td>
                       <div className="staff-name-cell">
+                        <StaffAvatar name={member.fullName} photoUrl={member.photoUrl} size="md" />
                         <span className="table-label-text">{member.fullName}</span>
                         {isSelf && <span className="staff-self-tag">You</span>}
                       </div>

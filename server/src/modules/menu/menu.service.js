@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { supabase } from "../../config/supabase.js";
 import { createAuthError } from "../../lib/errors.js";
 
@@ -413,4 +414,39 @@ export async function setItemActiveStatus(id, isActive) {
   }
 
   return formatMenuItem(data);
+}
+
+// ── Menu photos ──────────────────────────────────────────────────────────────
+
+export const MENU_IMAGE_BUCKET = "menu-images";
+
+/**
+ * Store a validated menu photo in the public Supabase Storage bucket and
+ * return its public URL. The URL is then saved on the item as imageUrl
+ * through the normal create/update item endpoints.
+ */
+export async function uploadMenuImage({ buffer, contentType, extension }) {
+  const path = `items/${randomUUID()}.${extension}`;
+
+  const { error } = await supabase.storage
+    .from(MENU_IMAGE_BUCKET)
+    .upload(path, buffer, {
+      contentType,
+      cacheControl: "31536000",
+      upsert: false,
+    });
+
+  if (error) {
+    const missingBucket = /bucket not found/i.test(error.message || "");
+    throw createAuthError(
+      missingBucket ? 503 : 502,
+      missingBucket ? "STORAGE_NOT_READY" : "IMAGE_UPLOAD_FAILED",
+      missingBucket
+        ? "Photo storage is not set up yet. Apply the menu-images migration in Supabase."
+        : "The photo could not be uploaded. Please try again."
+    );
+  }
+
+  const { data } = supabase.storage.from(MENU_IMAGE_BUCKET).getPublicUrl(path);
+  return { imageUrl: data.publicUrl, path };
 }

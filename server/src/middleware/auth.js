@@ -41,6 +41,7 @@ export async function authenticate(req, _res, next) {
         id: profile.id,
         fullName: profile.full_name,
         role: profile.role,
+        photoUrl: profile.photo_url ?? null,
       },
     };
 

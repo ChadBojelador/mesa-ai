@@ -26,3 +26,11 @@ export function setStaffStatus(id, isActive) {
     body: JSON.stringify({ isActive }),
   })
 }
+
+/** Upload one staff photo (base64 data URL). Resolves to { photoUrl, path }. */
+export function uploadStaffPhoto(dataUrl) {
+  return request('/photos', {
+    method: 'POST',
+    body: JSON.stringify({ dataUrl }),
+  })
+}

@@ -1,4 +1,5 @@
 import { createAuthError } from "../../lib/errors.js";
+import { validateMenuImageUpload } from "../menu/menu.validators.js";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -48,6 +49,24 @@ function validateFullNameValue(fullName) {
       400,
       "VALIDATION_ERROR",
       "fullName is required and must be between 2 and 100 characters."
+    );
+  }
+  return trimmed;
+}
+
+// A photo is a public http(s) URL from the staff-photos bucket or a
+// site-relative path such as /staff-photos/cashier.jpg. Empty clears it.
+const PHOTO_URL_RE = /^(https?:\/\/[^\s]+|\/(?!\/)[^\s]*)$/i;
+
+function validatePhotoUrlValue(photoUrl) {
+  if (photoUrl === null) return null;
+  const trimmed = typeof photoUrl === "string" ? photoUrl.trim() : undefined;
+  if (trimmed === "") return null;
+  if (trimmed === undefined || trimmed.length > 500 || !PHOTO_URL_RE.test(trimmed)) {
+    throw createAuthError(
+      400,
+      "VALIDATION_ERROR",
+      "photoUrl must be an http(s) link or a path starting with /."
     );
   }
   return trimmed;
@@ -106,6 +125,8 @@ export function validateProvisionStaff(body) {
     role,
     pinCode:
       body.pinCode !== undefined ? validatePinValue(body.pinCode) : null,
+    photoUrl:
+      body.photoUrl !== undefined ? validatePhotoUrlValue(body.photoUrl) : null,
   };
 
   if (body.isActive !== undefined) {
@@ -140,6 +161,10 @@ export function validateUpdateStaff(body) {
 
   if (body.pinCode !== undefined) {
     updates.pinCode = validatePinValue(body.pinCode);
+  }
+
+  if (body.photoUrl !== undefined) {
+    updates.photoUrl = validatePhotoUrlValue(body.photoUrl);
   }
 
   if (body.password !== undefined && body.password !== "") {
@@ -183,4 +208,12 @@ export function validateStaffStatus(body) {
   }
 
   return { isActive: body.isActive };
+}
+
+/**
+ * Validate a staff photo upload ({ dataUrl }). Same rules as menu photos:
+ * JPEG, PNG or WebP, at most 3 MB, bytes must match the declared type.
+ */
+export function validateStaffPhotoUpload(body) {
+  return validateMenuImageUpload(body);
 }

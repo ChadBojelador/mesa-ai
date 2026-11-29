@@ -32,14 +32,14 @@
 .kds-count {
   font-family: var(--font-serif);
   font-size: 1.7rem;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .kds-column-hint {
   grid-column: 1 / -1;
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--st-muted);
 }
@@ -92,8 +92,8 @@
 }
 
 .kds-ticket-ref {
-  font-size: 0.66rem;
-  letter-spacing: 0.1em;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
   color: var(--st-muted);
 }
 
@@ -103,13 +103,13 @@
   gap: 0.25rem;
   font-size: 1.15rem;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .kds-late-flag {
   padding: 0.15rem 0.45rem;
-  font-size: 0.58rem;
-  letter-spacing: 0.2em;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   background: var(--white);
   color: var(--black);
@@ -131,7 +131,7 @@
 
 .kds-qty {
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .kds-item-name {
@@ -164,8 +164,8 @@
 }
 
 .kds-stage-time {
-  font-size: 0.66rem;
-  letter-spacing: 0.1em;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
   color: var(--st-muted);
 }
 
@@ -173,9 +173,9 @@
   min-height: 2.9rem;
   padding: 0 1.1rem;
   font-family: var(--font-sans);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   background: var(--white);
   color: var(--black);

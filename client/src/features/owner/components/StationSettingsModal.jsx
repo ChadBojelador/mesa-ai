@@ -38,6 +38,7 @@ function MyPinSection({ updatePin }) {
         <PasswordInput
           inputMode="numeric"
           maxLength={4}
+          aria-label="New 4-digit PIN"
           placeholder="New PIN"
           toggleLabel="PIN"
           value={pin}

@@ -87,3 +87,13 @@ export function setItemActiveStatus(id, isActive) {
     body: JSON.stringify({ isActive }),
   })
 }
+
+// ── Menu Photos ──────────────────────────────────────────────────────────────
+
+/** Upload one photo (base64 data URL). Resolves to { imageUrl, path }. */
+export function uploadMenuImage(dataUrl) {
+  return request('/images', {
+    method: 'POST',
+    body: JSON.stringify({ dataUrl }),
+  })
+}

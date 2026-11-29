@@ -11,6 +11,7 @@ import {
   putMenuItem,
   patchAvailability,
   patchStatus,
+  postMenuImage,
 } from "./menu.controller.js";
 
 const router = express.Router();
@@ -31,5 +32,9 @@ router.post("/items", postMenuItem);
 router.put("/items/:id", putMenuItem);
 router.patch("/items/:id/availability", patchAvailability);
 router.patch("/items/:id/status", patchStatus);
+
+// ── Menu Photos ──────────────────────────────────────────────────────────────
+// Body: { dataUrl }. Returns { imageUrl, path }; save imageUrl on the item.
+router.post("/images", postMenuImage);
 
 export default router;

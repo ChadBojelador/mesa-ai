@@ -68,7 +68,7 @@ function TableModalForm({ onClose, onSave, table }) {
         <form onSubmit={handleSubmit}>
           <div className="form-group">
             <label className="form-label" htmlFor="table-code-input">
-              TABLE CODE
+              Table code
             </label>
             <input
               id="table-code-input"
@@ -85,7 +85,7 @@ function TableModalForm({ onClose, onSave, table }) {
 
           <div className="form-group">
             <label className="form-label" htmlFor="table-label-input">
-              TABLE LABEL
+              Table label
             </label>
             <input
               id="table-label-input"
@@ -101,7 +101,7 @@ function TableModalForm({ onClose, onSave, table }) {
 
           <div className="form-group form-group--inline">
             <span className="form-label" style={{ marginBottom: 0 }}>
-              DINING STATE
+              Dining state
             </span>
             <button
               type="button"

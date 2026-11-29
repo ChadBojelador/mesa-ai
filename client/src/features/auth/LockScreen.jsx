@@ -1,5 +1,6 @@
 import PropTypes from 'prop-types'
 import { useState } from 'react'
+import { StaffAvatar } from '../../shared/components/StaffAvatar.jsx'
 
 export function LockScreen({ staff, shiftRemainingFormatted, onUnlock, onSignOut }) {
   const [pin, setPin] = useState('')
@@ -58,13 +59,14 @@ export function LockScreen({ staff, shiftRemainingFormatted, onUnlock, onSignOut
           </span>
         </div>
 
+        <StaffAvatar name={staff?.fullName} photoUrl={staff?.photoUrl} size="xl" className="lock-avatar" />
         <h1 id="lock-title">Welcome back, {staff?.fullName || 'Staff'}.</h1>
         <p className="login-intro">
           Terminal is secured for this 6-hour shift. Enter your 4-digit PIN to resume your shift.
         </p>
 
         {/* Exactly 4 PIN Dots */}
-        <div className="pin-display" aria-label="PIN digits entered">
+        <div className="pin-display" role="img" aria-label={`${pin.length} of 4 digits entered`}>
           {[0, 1, 2, 3].map((index) => (
             <span
               key={index}
@@ -91,9 +93,9 @@ export function LockScreen({ staff, shiftRemainingFormatted, onUnlock, onSignOut
             type="button"
             className="keypad-btn action-btn"
             onClick={handleClear}
-            title="Clear"
+            aria-label="Clear PIN"
           >
-            CLR
+            Clear
           </button>
           <button
             type="button"
@@ -106,7 +108,7 @@ export function LockScreen({ staff, shiftRemainingFormatted, onUnlock, onSignOut
             type="button"
             className="keypad-btn action-btn"
             onClick={handleBackspace}
-            title="Backspace"
+            aria-label="Delete last digit"
           >
             ⌫
           </button>
@@ -118,12 +120,12 @@ export function LockScreen({ staff, shiftRemainingFormatted, onUnlock, onSignOut
           type="button"
           onClick={handleUnlock}
         >
-          {isSubmitting ? 'Unlocking…' : 'Unlock Terminal'}
+          {isSubmitting ? 'Unlocking…' : 'Unlock'}
         </button>
 
         <div className="lock-footer">
           <button className="quiet-button" type="button" onClick={onSignOut}>
-            End Shift / Sign Out with Password
+            Sign out
           </button>
         </div>
       </div>
@@ -136,6 +138,7 @@ LockScreen.propTypes = {
     id: PropTypes.string,
     fullName: PropTypes.string,
     role: PropTypes.string,
+    photoUrl: PropTypes.string,
   }),
   shiftRemainingFormatted: PropTypes.string,
   onUnlock: PropTypes.func.isRequired,

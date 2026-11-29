@@ -52,7 +52,7 @@ function CategoryModalForm({ onClose, onSave }) {
         <form onSubmit={handleSubmit}>
           <div className="form-group">
             <label className="form-label" htmlFor="category-name-input">
-              CATEGORY NAME
+              Category name
             </label>
             <input
               id="category-name-input"
@@ -68,7 +68,7 @@ function CategoryModalForm({ onClose, onSave }) {
 
           <div className="form-group">
             <label className="form-label" htmlFor="category-sort-order-input">
-              DISPLAY ORDER
+              Display order
             </label>
             <input
               id="category-sort-order-input"

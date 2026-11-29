@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react'
 import PropTypes from 'prop-types'
 import { formatPeso, ITEM_NOTE_LIMIT, ORDER_NOTE_LIMIT } from '../orderStatus.js'
 import { QuantityStepper } from './QuantityStepper.jsx'
+import { MenuPhoto } from './MenuView.jsx'
 
 function CartLine({ line, onSetQuantity, onSetNotes }) {
   const [showNotes, setShowNotes] = useState(Boolean(line.notes))
   return (
     <li className={`cx-line${line.isAvailable ? '' : ' is-sold-out'}`}>
       <div className="cx-line-main">
-        <div>
+        <MenuPhoto item={line} className="cx-line-media" />
+        <div className="cx-line-info">
           <p className="cx-line-name">{line.name}</p>
           <p className="cx-line-meta">
             {line.isAvailable ? `${formatPeso(line.price)} each` : 'Sold out. Remove to continue.'}

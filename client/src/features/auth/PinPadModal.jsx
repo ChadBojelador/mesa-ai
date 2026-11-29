@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types'
 import { useEffect, useState } from 'react'
 import { getActiveStaffList } from './authClient.js'
+import { StaffAvatar } from '../../shared/components/StaffAvatar.jsx'
 
 function PinPadModalContent({ onClose, onSwitchSuccess, activeStaffId }) {
   const [pin, setPin] = useState('')
@@ -131,6 +132,7 @@ function PinPadModalContent({ onClose, onSwitchSuccess, activeStaffId }) {
                   disabled={isSubmitting}
                   title={!staff.hasPin ? 'No PIN set — cannot switch to this staff member' : undefined}
                 >
+                  <StaffAvatar name={staff.fullName} photoUrl={staff.photoUrl} size="lg" className="chip-avatar" />
                   <strong>{staff.fullName}</strong>
                   <span className="chip-role">{staff.role}</span>
                   {!staff.hasPin && <span className="chip-no-pin">No PIN</span>}
@@ -148,7 +150,7 @@ function PinPadModalContent({ onClose, onSwitchSuccess, activeStaffId }) {
         )}
 
         {/* PIN dot display */}
-        <div className="pin-display" aria-label={`${pin.length} of 4 PIN digits entered`}>
+        <div className="pin-display" role="img" aria-label={`${pin.length} of 4 PIN digits entered`}>
           {[0, 1, 2, 3].map((i) => (
             <span key={i} className={`pin-dot ${i < pin.length ? 'filled' : ''}`} />
           ))}
@@ -174,9 +176,9 @@ function PinPadModalContent({ onClose, onSwitchSuccess, activeStaffId }) {
             className="keypad-btn action-btn"
             onClick={handleClear}
             disabled={isSubmitting || noPin}
-            title="Clear"
+            aria-label="Clear PIN"
           >
-            CLR
+            Clear
           </button>
           <button
             type="button"
@@ -191,7 +193,7 @@ function PinPadModalContent({ onClose, onSwitchSuccess, activeStaffId }) {
             className="keypad-btn action-btn"
             onClick={handleBackspace}
             disabled={isSubmitting || noPin}
-            title="Backspace"
+            aria-label="Delete last digit"
           >
             ⌫
           </button>

@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-11-29
 
-MESA-AI currently has the repository structure, Supabase setup, seven applied database migrations (plus two pending migrations: `20261124100000_staff_pin.sql` and `20261125100000_fix_drinks_category_and_order_check.sql`), a development menu-and-table seed, and a fully tested customer ordering API for menu lookup, table lookup, order creation, idempotency, validation failures, and order retrieval. Customer UI and the remaining fulfillment, analytics, management, and deployment work are still ahead.
+MESA-AI currently has the repository structure, Supabase setup, fourteen applied database migrations, a development menu-and-table seed, and a fully tested customer ordering API for menu lookup, table lookup, order creation, idempotency, validation failures, and order retrieval. Customer UI and the remaining fulfillment, analytics, management, and deployment work are still ahead.
 
 ## Summary
 
@@ -26,7 +26,7 @@ MESA-AI currently has the repository structure, Supabase setup, seven applied da
 
 - [x] Folder structure and repo setup
 - [x] Supabase setup and connection
-- [x] Database migrations (7 applied; 2 pending in `supabase/migrations/`: `20261124100000_staff_pin.sql`, `20261125100000_fix_drinks_category_and_order_check.sql`)
+- [x] Database migrations (all 14 in `supabase/migrations/` applied; verified 2026-11-29)
 - [x] Dev seed (menu and tables)
 - [x] Order API: POST `/api/orders`, GET menu, GET table, GET order by ref
 - [ ] Customer menu and cart UI
@@ -102,7 +102,7 @@ Customer menu and cart UI at `/t/:tableCode`.
 - Implemented the five admin-only analytics endpoints (`/api/analytics/summary`, `/trends`, `/menu-engineering`, `/performance`, `/recent-orders`) over real Supabase order data, matching the contract in `docs/API.md`. The owner dashboard and Analytics & Reports tabs now load live data by default.
 - Connected the AI Advisor (`/api/ai/briefing`, `/forecast`, `/qna`) to live analytics, so Live mode no longer returns `501 ANALYTICS_NOT_READY`.
 - Added `server/tests/analytics.test.js` (10 tests with fixture data and a stubbed Supabase client).
-- Added `supabase/checks/migration_status.sql`, a read-only query that shows which post-11-22 migrations are applied. Migration statuses in `docs/DATABASE.md` are still Unverified until it is run.
+- Added `supabase/checks/migration_status.sql`, a read-only query that shows which post-11-22 migrations are applied. Ran it on 2026-11-29: all 7 later migrations are applied, so all 14 are now marked Applied in `docs/DATABASE.md`.
 
 ### 2026-11-27
 

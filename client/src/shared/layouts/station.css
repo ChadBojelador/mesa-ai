@@ -17,7 +17,7 @@
   --st-bg: var(--pure-black);
   --st-surface: var(--dark-surface);
   --st-ink: var(--white);
-  --st-muted: #9a9a9a;
+  --st-muted: #a8a69f;
   --st-line: rgba(255, 255, 255, 0.14);
 }
 
@@ -33,9 +33,9 @@
 
 .st-eyebrow {
   display: block;
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--st-muted);
 }
@@ -64,12 +64,12 @@
 }
 
 .st-pill {
-  min-height: 2.4rem;
+  min-height: var(--tap-min);
   padding: 0 1rem;
   font-family: var(--font-sans);
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   background: transparent;
   color: var(--st-ink);
@@ -91,11 +91,12 @@
 }
 
 .st-quiet {
+  min-height: var(--tap-min);
   padding: 0;
   font-family: var(--font-sans);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   background: none;
   border: 0;
@@ -113,11 +114,11 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  min-height: 2.4rem;
+  min-height: var(--tap-min);
   padding: 0 0.9rem;
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   border: 1px solid var(--st-line);
 }
@@ -156,12 +157,27 @@
   gap: 1rem;
   padding: 0.8rem clamp(1rem, 3vw, 2.5rem);
   border-top: 1px solid var(--st-line);
-  font-size: 0.7rem;
+  font-size: var(--text-sm);
   letter-spacing: 0.08em;
   color: var(--st-muted);
 }
 
 .st-upper {
   text-transform: uppercase;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.08em;
+}
+
+/* Signed-in operator, shown beside the header actions. */
+.st-operator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--text-sm, 0.875rem);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .st-operator-name {
+    display: none;
+  }
 }

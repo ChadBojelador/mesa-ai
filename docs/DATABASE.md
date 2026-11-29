@@ -11,16 +11,21 @@
 | 5 | `20261122100400_payments.sql` | Create payment records for counter and future online payments. | TBD | 2026-11-22 | Applied | 2026-11-22 |
 | 6 | `20261122100500_indexes_triggers_and_rls.sql` | Add operational and analytics indexes, updated-at triggers, and RLS. | TBD | 2026-11-22 | Applied | 2026-11-22 |
 | 7 | `20261122100600_create_order_function.sql` | Add the atomic customer order creation RPC function. | TBD | 2026-11-22 | Applied | 2026-11-22 |
-| 8 | `20261124100000_staff_pin.sql` | Add `pin_code` column to `staff_profiles` for quick POS shift switching. | Dev 2 | 2026-11-24 | Pending | — |
-| 9 | `20261125100000_fix_drinks_category_and_order_check.sql` | Reactivate Drinks category, backfill/scrub PIN metadata, and check parent category `is_active` in `create_order`. | Dev 2 | 2026-11-25 | Pending | — |
+| 8 | `20261124100000_staff_pin.sql` | Add `pin_code` column to `staff_profiles` for quick POS shift switching. | Dev 2 | 2026-11-24 | Applied | Verified 2026-11-29 |
+| 9 | `20261125100000_fix_drinks_category_and_order_check.sql` | Reactivate Drinks category, backfill/scrub PIN metadata, and check parent category `is_active` in `create_order`. | Dev 2 | 2026-11-25 | Applied | Verified 2026-11-29 |
+| 10 | `20261126120000_security_and_order_workflow.sql` | Hash staff PINs, add PIN audit/lockout, and enforce expiry, payment, and kitchen lifecycle RPCs. | Codex | 2026-11-26 | Applied | Verified 2026-11-29 |
+| 11 | `20261127100000_inventory_advisor_foundation.sql` | Create suppliers, ingredients, recipes, inventory adjustments, planning events, Advisor acknowledgements, indexes, triggers, and admin RLS. | Codex | 2026-11-27 | Applied | Verified 2026-11-29 |
+| 12 | `20261127110000_inventory_recipe_replacement.sql` | Add atomic recipe replacement RPC with active-ingredient validation. | Codex | 2026-11-27 | Applied | Verified 2026-11-29 |
+| 13 | `20261127120000_inventory_consumption_snapshots.sql` | Create `order_item_ingredient_consumptions` for per-order ingredient consumption snapshots. | Codex | 2026-11-27 | Applied | Verified 2026-11-29 |
+| 14 | `20261128100000_fix_staff_pin_regex.sql` | Fix double-escaped regex and include `extensions` in `search_path` for `verify_staff_pin` and `set_staff_pin`. | Antigravity | 2026-11-28 | Applied | Verified 2026-11-29 |
 
-| 10 | `20261126120000_security_and_order_workflow.sql` | Hash staff PINs, add PIN audit/lockout, and enforce expiry, payment, and kitchen lifecycle RPCs. | Codex | 2026-11-26 | Pending | — |
+Migrations 8–14 were confirmed applied on 2026-11-29 with `supabase/checks/migration_status.sql`; their exact application dates were not recorded.
 
-| 11 | `20261127100000_inventory_advisor_foundation.sql` | Create suppliers, ingredients, recipes, inventory adjustments, planning events, Advisor acknowledgements, indexes, triggers, and admin RLS. | Codex | 2026-11-27 | Pending | — |
+| 14 | `20261129100000_cashier_kitchen_realtime.sql` | Cashier/kitchen realtime support and `confirm_order_payment` with `p_scanned_at`. | Claude | 2026-11-29 | Pending | — |
 
-| 12 | `20261127110000_inventory_recipe_replacement.sql` | Add atomic recipe replacement RPC with active-ingredient validation. | Codex | 2026-11-27 | Pending | — |
+| 15 | `20261130100000_menu_images_bucket.sql` | Create the public `menu-images` Storage bucket (3 MB, JPEG/PNG/WebP) for menu item photos. | Claude | 2026-11-30 | Applied | 2026-11-30 |
 
-| 13 | `20261128100000_fix_staff_pin_regex.sql` | Fix double-escaped regex and include `extensions` in `search_path` for `verify_staff_pin` and `set_staff_pin`. | Antigravity | 2026-11-28 | Pending | — |
+| 16 | `20261130110000_staff_photos.sql` | Add `staff_profiles.photo_url` and the public `staff-photos` Storage bucket (3 MB, JPEG/PNG/WebP). | Claude | 2026-11-30 | Pending | — |
 
 | 14 | `20261129100000_cashier_kitchen_realtime.sql` | Record cashier scan time in `confirm_order_payment`, lock lifecycle RPCs to the service role, and publish `orders` to Supabase Realtime for active staff. | Claude | 2026-11-29 | Pending | — |
 
@@ -32,6 +37,7 @@
 | --- | --- | --- | --- | --- |
 | `001_dev_menu_and_tables.sql` | Seed 4 menu categories, 13 menu items, and 10 dining tables. | 2026-11-22 | DEV ONLY | Yes |
 | `002_dev_inventory_advisor_fixture.sql` | Seed realistic Inventory Advisor data after seed 001 and migrations 11–12. | Not applied | DEV ONLY | Yes |
+| `003_dev_staff_photos.sql` | Set demo staff photos (admin Bojelador, cashier, kitchen) to the images in `client/public/staff-photos/`. Run after migration 16. | Not applied | DEV ONLY | Yes |
 
 Seed data must never be run against production data.
 

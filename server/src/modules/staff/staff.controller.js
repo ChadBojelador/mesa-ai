@@ -3,11 +3,13 @@ import {
   provisionStaff,
   setStaffStatus,
   updateStaff,
+  uploadStaffPhoto,
 } from "./staff.service.js";
 import {
   validateProvisionStaff,
   validateStaffId,
   validateStaffStatus,
+  validateStaffPhotoUpload,
   validateUpdateStaff,
 } from "./staff.validators.js";
 
@@ -47,6 +49,15 @@ export async function patchStaffStatus(req, res, next) {
     const { isActive } = validateStaffStatus(req.body);
     const updated = await setStaffStatus(id, isActive);
     res.json(updated);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function postStaffPhoto(req, res, next) {
+  try {
+    const image = validateStaffPhotoUpload(req.body);
+    res.status(201).json(await uploadStaffPhoto(image));
   } catch (error) {
     next(error);
   }

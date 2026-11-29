@@ -347,6 +347,7 @@ export function AiAdvisor({
             className="ai-chat-input"
             value={question}
             maxLength={MAX_QUESTION_LEN}
+            aria-label="Ask the AI advisor a question"
             placeholder="Ask about gross profit, gross margin, peak hours, or menu performance..."
             onChange={(e) => setQuestion(e.target.value)}
             disabled={qnaLoading}

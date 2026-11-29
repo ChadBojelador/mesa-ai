@@ -3,13 +3,38 @@ import PropTypes from 'prop-types'
 import { formatPeso } from '../orderStatus.js'
 import { QuantityStepper } from './QuantityStepper.jsx'
 
+// Photo for a dish. Falls back to the dish initial when there is no photo or
+// the link fails, so a broken image never leaves an empty box.
+export function MenuPhoto({ item, className = 'cx-item-media' }) {
+  const [failedUrl, setFailedUrl] = useState(null)
+  const showPhoto = item.imageUrl && failedUrl !== item.imageUrl
+  return (
+    <div className={`${className}${showPhoto ? ' has-photo' : ''}`} aria-hidden="true">
+      {showPhoto ? (
+        <img
+          src={item.imageUrl}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailedUrl(item.imageUrl)}
+        />
+      ) : (
+        <span>{item.name.charAt(0)}</span>
+      )}
+    </div>
+  )
+}
+
+MenuPhoto.propTypes = {
+  item: PropTypes.shape({ imageUrl: PropTypes.string, name: PropTypes.string.isRequired }).isRequired,
+  className: PropTypes.string,
+}
+
 function MenuItemCard({ item, quantity, onSetQuantity }) {
   const soldOut = !item.isAvailable
   return (
     <article className={`cx-item${soldOut ? ' is-sold-out' : ''}`}>
-      <div className="cx-item-media" aria-hidden="true">
-        {item.imageUrl ? <img src={item.imageUrl} alt="" loading="lazy" /> : <span>{item.name.charAt(0)}</span>}
-      </div>
+      <MenuPhoto item={item} />
       <div className="cx-item-body">
         <div className="cx-item-head">
           <h3>{item.name}</h3>

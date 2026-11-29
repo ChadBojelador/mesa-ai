@@ -1,9 +1,29 @@
+import { randomUUID } from "node:crypto";
 import { supabase } from "../../config/supabase.js";
 import { createAuthError } from "../../lib/errors.js";
 import { setStaffPin } from "../auth/auth.service.js";
 
-const STAFF_SELECT =
-  "id,full_name,role,is_active,pin_hash,created_at,updated_at";
+// "*" so staff screens keep working before the staff-photos migration adds
+// photo_url. pin_hash is read only to report hasPin and is never returned.
+const STAFF_SELECT = "*";
+
+export const STAFF_PHOTO_BUCKET = "staff-photos";
+
+function isMissingPhotoColumn(error) {
+  const message = error?.message || "";
+  return (
+    (error?.code === "PGRST204" || error?.code === "42703") &&
+    message.includes("photo_url")
+  );
+}
+
+function photoNotReadyError() {
+  return createAuthError(
+    503,
+    "STAFF_PHOTOS_NOT_READY",
+    "Staff photos are not set up yet. Apply the staff-photos migration in Supabase."
+  );
+}
 
 function formatStaffRecord(profile, authUser, activeAdminCount) {
   const hasPin = Boolean(profile.pin_hash);
@@ -16,6 +36,7 @@ function formatStaffRecord(profile, authUser, activeAdminCount) {
     email: authUser?.email ?? null,
     role: profile.role,
     isActive: profile.is_active,
+    photoUrl: profile.photo_url ?? null,
     hasPin,
     isLastActiveAdmin,
     createdAt: profile.created_at,
@@ -181,6 +202,7 @@ export async function provisionStaff({
   role,
   pinCode,
   isActive = true,
+  photoUrl = null,
 }) {
   // Never store plaintext PIN in auth user_metadata (which is embedded in JWTs).
   const userMetadata = { full_name: fullName };
@@ -210,20 +232,23 @@ export async function provisionStaff({
 
   const createdUser = authData.user;
 
+  const profileRow = {
+    id: createdUser.id,
+    full_name: fullName,
+    role,
+    is_active: isActive,
+  };
+  if (photoUrl) profileRow.photo_url = photoUrl;
+
   const { data: profile, error: profileError } = await supabase
     .from("staff_profiles")
-    .insert({
-      id: createdUser.id,
-      full_name: fullName,
-      role,
-      is_active: isActive,
-    })
+    .insert(profileRow)
     .select(STAFF_SELECT)
     .single();
 
   if (profileError) {
     await supabase.auth.admin.deleteUser(createdUser.id).catch(() => {});
-    throw profileError;
+    throw isMissingPhotoColumn(profileError) ? photoNotReadyError() : profileError;
   }
 
   if (pinCode) await setStaffPin(createdUser.id, pinCode);
@@ -299,6 +324,7 @@ export async function updateStaff(id, updates) {
   if (updates.fullName !== undefined) profileUpdates.full_name = updates.fullName;
   if (updates.role !== undefined) profileUpdates.role = updates.role;
   if (updates.isActive !== undefined) profileUpdates.is_active = updates.isActive;
+  if (updates.photoUrl !== undefined) profileUpdates.photo_url = updates.photoUrl;
 
   let updatedProfile = current;
   if (Object.keys(profileUpdates).length > 0) {
@@ -309,7 +335,7 @@ export async function updateStaff(id, updates) {
       .select(STAFF_SELECT)
       .single();
 
-    if (error) throw error;
+    if (error) throw isMissingPhotoColumn(error) ? photoNotReadyError() : error;
     updatedProfile = data;
 
     await verifyActiveAdminInvariant(current, nextRole, nextActive);
@@ -349,4 +375,32 @@ export async function setStaffStatus(id, isActive) {
   const activeAdminCount = await countActiveAdmins();
 
   return formatStaffRecord(updatedProfile, authData?.user, activeAdminCount);
+}
+
+/**
+ * Store a validated staff photo in the public staff-photos bucket and return
+ * its public URL. The URL is then saved with POST/PUT /api/staff as photoUrl.
+ */
+export async function uploadStaffPhoto({ buffer, contentType, extension }) {
+  const path = `staff/${randomUUID()}.${extension}`;
+
+  const { error } = await supabase.storage
+    .from(STAFF_PHOTO_BUCKET)
+    .upload(path, buffer, {
+      contentType,
+      cacheControl: "31536000",
+      upsert: false,
+    });
+
+  if (error) {
+    if (/bucket not found/i.test(error.message || "")) throw photoNotReadyError();
+    throw createAuthError(
+      502,
+      "IMAGE_UPLOAD_FAILED",
+      "The photo could not be uploaded. Please try again."
+    );
+  }
+
+  const { data } = supabase.storage.from(STAFF_PHOTO_BUCKET).getPublicUrl(path);
+  return { photoUrl: data.publicUrl, path };
 }

@@ -9,6 +9,7 @@ import {
   updateMenuItem,
   setItemAvailability,
   setItemActiveStatus,
+  uploadMenuImage,
 } from "./menu.service.js";
 import {
   validateUuidParam,
@@ -17,6 +18,7 @@ import {
   validateAvailabilityToggle,
   validateItemStatusToggle,
   validateCategoryStatusToggle,
+  validateMenuImageUpload,
 } from "./menu.validators.js";
 import { invalidatePlanningCache } from "../ai/planning.service.js";
 
@@ -126,6 +128,17 @@ export async function patchStatus(req, res, next) {
     const { isActive } = validateItemStatusToggle(req.body);
     const item = await setItemActiveStatus(id, isActive); invalidatePlanningCache();
     res.json(item);
+  } catch (error) {
+    next(error);
+  }
+}
+
+// ── Menu photos ─────────────────────────────────────────────────────────────
+
+export async function postMenuImage(req, res, next) {
+  try {
+    const image = validateMenuImageUpload(req.body);
+    res.status(201).json(await uploadMenuImage(image));
   } catch (error) {
     next(error);
   }

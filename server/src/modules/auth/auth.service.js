@@ -6,6 +6,7 @@ export function formatStaff(profile) {
     id: profile.id,
     fullName: profile.full_name,
     role: profile.role,
+    photoUrl: profile.photo_url ?? null,
   };
 }
 
@@ -14,7 +15,8 @@ export function formatStaff(profile) {
 export async function getActiveStaffProfile(userId) {
   const { data: profile, error } = await supabase
     .from("staff_profiles")
-    .select("id,full_name,role,is_active")
+    // "*" keeps sign-in working before the staff-photos migration adds photo_url.
+    .select("*")
     .eq("id", userId)
     .maybeSingle();
 
@@ -100,12 +102,13 @@ export async function logoutStaff(accessToken) {
 export async function getActiveStaffList() {
   const { data, error } = await supabase
     .from("staff_profiles")
-    .select("id,full_name,role")
+    .select("*")
     .eq("is_active", true)
     .order("full_name", { ascending: true });
 
   if (error) throw error;
-  return (data || []).map(formatStaff);
+  // hasPin lets the switcher grey out staff who cannot switch in yet.
+  return (data || []).map((row) => ({ ...formatStaff(row), hasPin: Boolean(row.pin_hash) }));
 }
 
 /**
@@ -128,6 +131,8 @@ export async function switchStaffByPin({ pin, staffId, sourceIp = null }) {
   const { data: userData, error: userError } = await supabase.auth.admin.getUserById(matchedProfile.id);
   if (userError || !userData?.user) throw createAuthError(401, "PIN_MISMATCH", "Incorrect PIN entered.");
   const matchedAuthUser = userData.user;
+  // verify_staff_pin returns only id, name and role; load the full profile for the photo.
+  const matchedStaff = await getActiveStaffProfile(matchedProfile.id).catch(() => matchedProfile);
 
   // Generate a fresh session token for the matched user so RBAC works correctly.
   // admin.generateLink MUST use the service-role `supabase` client, while verifyOtp uses `supabaseAuth`.
@@ -155,7 +160,7 @@ export async function switchStaffByPin({ pin, staffId, sourceIp = null }) {
     accessToken: sessionData.session.access_token,
     refreshToken: sessionData.session.refresh_token,
     expiresAt: new Date(sessionData.session.expires_at * 1000).toISOString(),
-    staff: formatStaff(matchedProfile),
+    staff: formatStaff(matchedStaff),
     user: {
       id: matchedAuthUser.id,
       email: matchedAuthUser.email ?? null,

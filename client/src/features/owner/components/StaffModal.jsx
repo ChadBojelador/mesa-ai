@@ -1,6 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import PropTypes from 'prop-types'
 import { PasswordInput } from '../../../shared/components/PasswordInput.jsx'
+import { StaffAvatar } from '../../../shared/components/StaffAvatar.jsx'
+import { uploadStaffPhoto } from '../../../shared/api/staffApi.js'
+import { resizeImageFile } from '../utils/imageResize.js'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const ROLE_OPTIONS = [
@@ -20,16 +23,38 @@ function StaffModalForm({ onClose, onSave, staff }) {
   const [pinCode, setPinCode] = useState('')
   const [clearPin, setClearPin] = useState(false)
   const [isActive, setIsActive] = useState(staff ? staff.isActive !== false : true)
+  const [photoUrl, setPhotoUrl] = useState(staff?.photoUrl || '')
+  const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const fileInputRef = useRef(null)
+  const busy = saving || uploading
 
   useEffect(() => {
     function handleKeyDown(e) {
-      if (e.key === 'Escape' && !saving) onClose()
+      if (e.key === 'Escape' && !busy) onClose()
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [saving, onClose])
+  }, [busy, onClose])
+
+  async function handlePhotoSelected(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setError('')
+    setUploading(true)
+    try {
+      // Avatars never show larger than ~200px, so 600px keeps them sharp on retina.
+      const dataUrl = await resizeImageFile(file, { maxSize: 600, quality: 0.85 })
+      const { photoUrl: uploadedUrl } = await uploadStaffPhoto(dataUrl)
+      setPhotoUrl(uploadedUrl)
+    } catch (err) {
+      setError(err.message || 'The photo could not be uploaded.')
+    } finally {
+      setUploading(false)
+    }
+  }
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -76,6 +101,9 @@ function StaffModalForm({ onClose, onSave, staff }) {
         if (password) {
           payload.password = password
         }
+        if ((photoUrl || null) !== (staff?.photoUrl || null)) {
+          payload.photoUrl = photoUrl || null
+        }
         if (clearPin) {
           payload.pinCode = null
         } else if (trimmedPin) {
@@ -90,6 +118,7 @@ function StaffModalForm({ onClose, onSave, staff }) {
           role,
           pinCode: trimmedPin || null,
           isActive,
+          ...(photoUrl ? { photoUrl } : {}),
         })
       }
       onClose()
@@ -101,7 +130,7 @@ function StaffModalForm({ onClose, onSave, staff }) {
   }
 
   return (
-    <div className="modal-overlay" onClick={() => !saving && onClose()}>
+    <div className="modal-overlay" onClick={() => !busy && onClose()}>
       <div
         className="modal-dialog modal-dialog--wide"
         role="dialog"
@@ -115,10 +144,62 @@ function StaffModalForm({ onClose, onSave, staff }) {
         </h2>
 
         <form onSubmit={handleSubmit}>
+          <div className="form-group">
+            <span className="form-label" id="staff-photo-label">
+              Photo
+            </span>
+            <div className="photo-field staff-photo-field" aria-labelledby="staff-photo-label" role="group">
+              <div className="staff-photo-preview" aria-live="polite">
+                {uploading ? (
+                  <span className="photo-preview-note">Uploading…</span>
+                ) : (
+                  <StaffAvatar
+                    name={fullName}
+                    photoUrl={photoUrl || null}
+                    size="xl"
+                    decorative={false}
+                  />
+                )}
+              </div>
+              <div className="photo-actions">
+                <input
+                  ref={fileInputRef}
+                  id="staff-photo-input"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="visually-hidden"
+                  onChange={handlePhotoSelected}
+                  disabled={busy}
+                />
+                <button
+                  type="button"
+                  className="action-pill action-pill--solid"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={busy}
+                >
+                  {photoUrl ? 'Replace photo' : 'Upload photo'}
+                </button>
+                {photoUrl ? (
+                  <button
+                    type="button"
+                    className="action-pill"
+                    onClick={() => setPhotoUrl('')}
+                    disabled={busy}
+                  >
+                    Remove
+                  </button>
+                ) : null}
+                <p className="form-hint">
+                  A clear head-and-shoulders photo. It shows in the staff list, the operator switcher and station headers.
+                </p>
+              </div>
+            </div>
+          </div>
+
           <div className="form-row">
             <div className="form-group">
               <label className="form-label" htmlFor="staff-name-input">
-                FULL NAME
+                Full name
               </label>
               <input
                 id="staff-name-input"
@@ -128,14 +209,13 @@ function StaffModalForm({ onClose, onSave, staff }) {
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Maria Santos"
                 maxLength={100}
-                autoFocus
                 required
               />
             </div>
 
             <div className="form-group">
               <label className="form-label" htmlFor="staff-role-select">
-                FLOOR ROLE
+                Floor role
               </label>
               <select
                 id="staff-role-select"
@@ -161,7 +241,7 @@ function StaffModalForm({ onClose, onSave, staff }) {
 
           <div className="form-group">
             <label className="form-label" htmlFor="staff-email-input">
-              EMAIL ADDRESS
+              Email address
             </label>
             <input
               id="staff-email-input"
@@ -238,7 +318,7 @@ function StaffModalForm({ onClose, onSave, staff }) {
 
           <div className="form-group form-group--inline">
             <span className="form-label" style={{ marginBottom: 0 }}>
-              ACCOUNT STATUS
+              Account status
             </span>
             <button
               type="button"
@@ -258,10 +338,10 @@ function StaffModalForm({ onClose, onSave, staff }) {
           {error && <p className="form-error">{error}</p>}
 
           <div className="modal-actions">
-            <button type="button" className="quiet-button" onClick={onClose} disabled={saving}>
+            <button type="button" className="quiet-button" onClick={onClose} disabled={busy}>
               Cancel
             </button>
-            <button type="submit" className="primary-button" disabled={saving}>
+            <button type="submit" className="primary-button" disabled={busy}>
               {saving ? 'Saving…' : isEditing ? 'Update Staff' : 'Provision Staff'}
             </button>
           </div>

@@ -1,5 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import PropTypes from 'prop-types'
+import { uploadMenuImage } from '../../../shared/api/menuApi.js'
+import { resizeImageFile } from '../utils/imageResize.js'
 
 const SAFE_URL_RE = /^(https?:\/\/|\/)/i
 
@@ -31,19 +33,43 @@ function MenuItemModalForm({ onClose, onSave, item, categories }) {
   const [form, setForm] = useState(() => buildInitialForm(item, categories))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const [previewFailed, setPreviewFailed] = useState(false)
+  const [showUrlField, setShowUrlField] = useState(false)
+  const fileInputRef = useRef(null)
 
   const isEditing = Boolean(item)
+  const busy = saving || uploading
+  const previewUrl = form.imageUrl.trim()
 
   useEffect(() => {
     function handleKeyDown(e) {
-      if (e.key === 'Escape' && !saving) onClose()
+      if (e.key === 'Escape' && !busy) onClose()
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [saving, onClose])
+  }, [busy, onClose])
 
   function handleChange(field, value) {
+    if (field === 'imageUrl') setPreviewFailed(false)
     setForm((prev) => ({ ...prev, [field]: value }))
+  }
+
+  async function handlePhotoSelected(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setError('')
+    setUploading(true)
+    try {
+      const dataUrl = await resizeImageFile(file)
+      const { imageUrl } = await uploadMenuImage(dataUrl)
+      handleChange('imageUrl', imageUrl)
+    } catch (err) {
+      setError(err.message || 'The photo could not be uploaded.')
+    } finally {
+      setUploading(false)
+    }
   }
 
   async function handleSubmit(e) {
@@ -95,7 +121,7 @@ function MenuItemModalForm({ onClose, onSave, item, categories }) {
   }
 
   return (
-    <div className="modal-overlay" onClick={() => !saving && onClose()}>
+    <div className="modal-overlay" onClick={() => !busy && onClose()}>
       <div
         className="modal-dialog modal-dialog--wide"
         role="dialog"
@@ -112,7 +138,7 @@ function MenuItemModalForm({ onClose, onSave, item, categories }) {
           <div className="form-row">
             <div className="form-group form-group--flex">
               <label className="form-label" htmlFor="menu-item-name-input">
-                ITEM NAME
+                Item name
               </label>
               <input
                 id="menu-item-name-input"
@@ -127,7 +153,7 @@ function MenuItemModalForm({ onClose, onSave, item, categories }) {
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="menu-item-category-select">
-                CATEGORY
+                Category
               </label>
               <select
                 id="menu-item-category-select"
@@ -148,7 +174,7 @@ function MenuItemModalForm({ onClose, onSave, item, categories }) {
 
           <div className="form-group">
             <label className="form-label" htmlFor="menu-item-description-input">
-              DESCRIPTION
+              Description
             </label>
             <textarea
               id="menu-item-description-input"
@@ -160,23 +186,82 @@ function MenuItemModalForm({ onClose, onSave, item, categories }) {
           </div>
 
           <div className="form-group">
-            <label className="form-label" htmlFor="menu-item-image-url-input">
-              IMAGE URL
-            </label>
-            <input
-              id="menu-item-image-url-input"
-              type="text"
-              className="form-input"
-              value={form.imageUrl}
-              onChange={(e) => handleChange('imageUrl', e.target.value)}
-              placeholder="https://..."
-            />
+            <span className="form-label" id="menu-item-photo-label">
+              Photo
+            </span>
+            <div className="photo-field" aria-labelledby="menu-item-photo-label" role="group">
+              <div className="photo-preview" aria-live="polite">
+                {uploading ? (
+                  <span className="photo-preview-note">Uploading…</span>
+                ) : previewUrl && !previewFailed ? (
+                  <img
+                    src={previewUrl}
+                    alt={form.name ? `Photo of ${form.name}` : 'Menu item photo'}
+                    onError={() => setPreviewFailed(true)}
+                  />
+                ) : (
+                  <span className="photo-preview-note">
+                    {previewFailed ? 'This link did not load as an image.' : 'No photo yet'}
+                  </span>
+                )}
+              </div>
+              <div className="photo-actions">
+                <input
+                  ref={fileInputRef}
+                  id="menu-item-photo-input"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="visually-hidden"
+                  onChange={handlePhotoSelected}
+                  disabled={busy}
+                />
+                <button
+                  type="button"
+                  className="action-pill action-pill--solid"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={busy}
+                >
+                  {previewUrl ? 'Replace photo' : 'Upload photo'}
+                </button>
+                {previewUrl ? (
+                  <button
+                    type="button"
+                    className="action-pill"
+                    onClick={() => handleChange('imageUrl', '')}
+                    disabled={busy}
+                  >
+                    Remove
+                  </button>
+                ) : null}
+                <p className="form-hint">JPEG, PNG or WebP. Large photos are resized before upload.</p>
+                <button
+                  type="button"
+                  className="quiet-link"
+                  aria-expanded={showUrlField}
+                  aria-controls="menu-item-image-url-input"
+                  onClick={() => setShowUrlField((open) => !open)}
+                >
+                  {showUrlField ? 'Hide image link' : 'Use an image link instead'}
+                </button>
+              </div>
+            </div>
+            {showUrlField ? (
+              <input
+                id="menu-item-image-url-input"
+                type="url"
+                aria-label="Image link"
+                className="form-input photo-url-input"
+                value={form.imageUrl}
+                onChange={(e) => handleChange('imageUrl', e.target.value)}
+                placeholder="https://..."
+              />
+            ) : null}
           </div>
 
           <div className="form-row">
             <div className="form-group">
               <label className="form-label" htmlFor="menu-item-price-input">
-                SELLING PRICE (₱)
+                Selling price (₱)
               </label>
               <input
                 id="menu-item-price-input"
@@ -191,7 +276,7 @@ function MenuItemModalForm({ onClose, onSave, item, categories }) {
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="menu-item-cost-input">
-                COST PRICE (₱)
+                Cost price (₱)
               </label>
               <input
                 id="menu-item-cost-input"
@@ -208,7 +293,7 @@ function MenuItemModalForm({ onClose, onSave, item, categories }) {
 
           <div className="form-group form-group--inline">
             <span className="form-label" style={{ marginBottom: 0 }}>
-              AVAILABILITY
+              Availability
             </span>
             <button
               type="button"
@@ -222,10 +307,10 @@ function MenuItemModalForm({ onClose, onSave, item, categories }) {
           {error && <p className="form-error">{error}</p>}
 
           <div className="modal-actions">
-            <button type="button" className="quiet-button" onClick={onClose} disabled={saving}>
+            <button type="button" className="quiet-button" onClick={onClose} disabled={busy}>
               Cancel
             </button>
-            <button type="submit" className="primary-button" disabled={saving}>
+            <button type="submit" className="primary-button" disabled={busy}>
               {saving ? 'Saving…' : isEditing ? 'Update Item' : 'Create Item'}
             </button>
           </div>

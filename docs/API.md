@@ -146,6 +146,34 @@ Returns the same customer-safe order shape plus status timestamps.
 
 **Error:** `404 ORDER_NOT_FOUND`
 
+## POST `/api/menu/images` (admin) — **Not yet tested against Supabase**
+
+Uploads one menu item photo to the public `menu-images` Storage bucket (migration `20261130100000_menu_images_bucket.sql`). The client resizes photos to at most 1200 px before sending.
+
+Request:
+
+```json
+{ "dataUrl": "data:image/jpeg;base64,/9j/4AAQ..." }
+```
+
+Rules: JPEG, PNG or WebP only; at most 3 MB after decoding; the bytes must match the declared type. The route accepts bodies up to 5 MB.
+
+Response `201`:
+
+```json
+{ "imageUrl": "https://<project>.supabase.co/storage/v1/object/public/menu-images/items/<uuid>.jpg", "path": "items/<uuid>.jpg" }
+```
+
+Save `imageUrl` on the item with `POST /api/menu/items` or `PUT /api/menu/items/:id`. Errors: `400 VALIDATION_ERROR`, `503 STORAGE_NOT_READY` (bucket missing), `502 IMAGE_UPLOAD_FAILED`.
+
+## Staff photos — **Not yet tested against Supabase**
+
+Requires migration `20261130110000_staff_photos.sql` (adds `staff_profiles.photo_url` and the public `staff-photos` bucket).
+
+- `POST /api/staff/photos` (admin). Body `{ "dataUrl": "data:image/jpeg;base64,..." }`, same rules as menu photos (JPEG/PNG/WebP, 3 MB, bytes must match the type). Returns `201 { "photoUrl": "https://.../staff-photos/staff/<uuid>.jpg", "path": "staff/<uuid>.jpg" }`. Errors: `400 VALIDATION_ERROR`, `503 STAFF_PHOTOS_NOT_READY`, `502 IMAGE_UPLOAD_FAILED`.
+- `POST /api/staff` and `PUT /api/staff/:id` accept `photoUrl`: an `http(s)` link or a site path starting with `/` (for example `/staff-photos/cashier.jpg`). `null` or `""` removes the photo.
+- `GET /api/staff` records, the `staff` object from login, refresh, PIN switch and `GET /api/auth/me`, and `GET /api/auth/staff` rows now include `photoUrl` (null when unset). `GET /api/auth/staff` rows also include `hasPin`.
+
 ## Error Shape
 
 ```json

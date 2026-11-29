@@ -22,11 +22,9 @@
 }
 
 .pos-field > span {
-  font-size: 0.66rem;
+  font-size: var(--text-sm);
   font-weight: 600;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--muted-gray);
+  color: var(--black);
 }
 
 .pos-field input {
@@ -87,6 +85,10 @@
   display: block;
 }
 
+.pos-queue-row:focus-visible {
+  outline-offset: -2px;
+}
+
 .pos-scanner-reticle {
   position: absolute;
   inset: 18%;
@@ -108,7 +110,7 @@
 }
 
 .pos-scanner .st-quiet {
-  color: rgba(255, 255, 255, 0.7);
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .pos-queue-head {
@@ -168,23 +170,23 @@
 .pos-queue-ref {
   grid-area: ref;
   align-self: center;
-  font-size: 0.7rem;
-  letter-spacing: 0.16em;
-  opacity: 0.6;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  opacity: 0.8;
 }
 
 .pos-queue-total {
   grid-area: total;
   align-self: center;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .pos-queue-meta {
   grid-area: meta;
-  font-size: 0.7rem;
-  letter-spacing: 0.06em;
-  opacity: 0.6;
+  font-size: 0.8rem;
+  letter-spacing: 0.02em;
+  opacity: 0.8;
 }
 
 .pos-muted {
@@ -245,7 +247,7 @@
 }
 
 .pos-ticket-time {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--muted-gray);
   letter-spacing: 0.06em;
 }
@@ -277,7 +279,7 @@
 }
 
 .pos-line-total {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .pos-ticket-notes {
@@ -297,9 +299,9 @@
 }
 
 .pos-ticket-total span {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -307,7 +309,7 @@
   font-family: var(--font-serif);
   font-weight: 500;
   font-size: clamp(2rem, 3.5vw, 2.6rem);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .pos-expiry {
@@ -333,7 +335,7 @@
   font-family: var(--font-sans);
   font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   background: var(--white);
   color: var(--black);
@@ -376,9 +378,9 @@
 }
 
 .pos-change span {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -386,7 +388,7 @@
   font-family: var(--font-serif);
   font-size: 2rem;
   font-weight: 500;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .pos-change--short {
@@ -437,16 +439,16 @@
 }
 
 .pos-receipt-grid dt {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted-gray);
 }
 
 .pos-receipt-grid dd {
   margin: 0;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .pos-receipt-change dd {

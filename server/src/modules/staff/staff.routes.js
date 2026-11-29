@@ -4,6 +4,7 @@ import {
   getStaff,
   patchStaffStatus,
   postStaff,
+  postStaffPhoto,
   putStaff,
 } from "./staff.controller.js";
 
@@ -14,6 +15,8 @@ router.use(authenticate, requireRoles("admin"));
 
 router.get("/", getStaff);
 router.post("/", postStaff);
+// Body: { dataUrl }. Returns { photoUrl, path }; save photoUrl on the staff member.
+router.post("/photos", postStaffPhoto);
 router.put("/:id", putStaff);
 router.patch("/:id/status", patchStaffStatus);
 

@@ -82,7 +82,7 @@ export function CustomerOrderPage({ tableCode }) {
         .filter(([id]) => itemsById.has(id))
         .map(([id, line]) => {
           const item = itemsById.get(id)
-          return { ...line, id, name: item.name, price: item.price, isAvailable: item.isAvailable }
+          return { ...line, id, name: item.name, price: item.price, imageUrl: item.imageUrl, isAvailable: item.isAvailable }
         }),
     [cart, itemsById]
   )

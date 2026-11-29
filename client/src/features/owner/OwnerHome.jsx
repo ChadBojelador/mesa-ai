@@ -4,6 +4,7 @@ import { PinPadModal } from '../auth/PinPadModal.jsx'
 import { StationSettingsModal } from './components/StationSettingsModal.jsx'
 import { AnalyticsToolbar } from './components/AnalyticsToolbar.jsx'
 import { getPresetDateRange } from './utils/analyticsFormatters.js'
+import { StaffAvatar } from '../../shared/components/StaffAvatar.jsx'
 import './owner.css'
 
 const MenuManagement = lazy(() => import('./components/MenuManagement.jsx').then((m) => ({ default: m.MenuManagement })))
@@ -14,14 +15,15 @@ const AnalyticsReports = lazy(() => import('./components/AnalyticsReports.jsx').
 const AiAdvisor = lazy(() => import('./components/AiAdvisor.jsx').then((m) => ({ default: m.AiAdvisor })))
 const PlanningWorkspace = lazy(() => import('./components/PlanningWorkspace.jsx').then((m) => ({ default: m.PlanningWorkspace })))
 
+// Plain section names: the rail, the page title and the tab order all read the same.
 const TABS = [
-  { key: 'overview', label: '01 · Overview' },
-  { key: 'menu', label: '02 · Menu Atelier' },
-  { key: 'tables', label: '03 · Table Suite' },
-  { key: 'staff', label: '04 · Staff Roster' },
-  { key: 'reports', label: '05 · Analytics & Reports' },
-  { key: 'ai', label: '06 · AI Advisor', adminOnly: true },
-  { key: 'planning', label: '07 · Planning', adminOnly: true },
+  { key: 'overview', label: 'Overview', description: 'Sales, peak hours and recent orders at a glance.' },
+  { key: 'menu', label: 'Menu', description: 'Categories, dishes, prices and what is in stock.' },
+  { key: 'tables', label: 'Tables', description: 'Dining tables and the QR codes customers scan to order.' },
+  { key: 'staff', label: 'Staff', description: 'Accounts, roles and quick-switch PINs.' },
+  { key: 'reports', label: 'Reports', description: 'Comparisons, menu engineering and exports.' },
+  { key: 'ai', label: 'AI Advisor', adminOnly: true, description: 'Plain-language explanations of your numbers, with forecasts.' },
+  { key: 'planning', label: 'Planning', adminOnly: true, description: 'Stock, prep and purchasing from paid sales.' },
 ]
 
 function buildDefaultFilter(sourceMode = 'live') {
@@ -68,12 +70,14 @@ export function OwnerHome() {
   const isAdmin = (session?.staff?.role || 'admin') === 'admin'
   const visibleTabs = TABS.filter((tab) => !tab.adminOnly || isAdmin)
   const showToolbar = activeTab === 'overview' || activeTab === 'reports' || activeTab === 'ai'
+  const currentTab = visibleTabs.find((tab) => tab.key === activeTab) || visibleTabs[0]
 
   return (
     <main className="owner-shell">
       <div className="owner-workspace">
         <nav className="owner-rail" aria-label="Workspace sections">
-          {visibleTabs.map((tab) => (
+          <div className="owner-rail-brand" aria-hidden="true">MESA</div>
+          {visibleTabs.map((tab, index) => (
             <button
               key={tab.key}
               className={`owner-rail-item ${activeTab === tab.key ? 'owner-rail-item--active' : ''}`}
@@ -81,8 +85,8 @@ export function OwnerHome() {
               onClick={() => setActiveTab(tab.key)}
               aria-current={activeTab === tab.key ? 'page' : undefined}
             >
-              <span className="owner-rail-index">{tab.label.slice(0, 2)}</span>
-              <span className="owner-rail-label">{tab.label.slice(5)}</span>
+              <span className="owner-rail-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+              <span className="owner-rail-label">{tab.label}</span>
             </button>
           ))}
         </nav>
@@ -92,10 +96,9 @@ export function OwnerHome() {
           {/* ── Header Bar ──────────────────────────────────────── */}
           <header className="owner-header-bar">
             <div>
-              <span className="editorial-eyebrow">Executive Atelier &bull; Verified Station</span>
-              <div className="brand" style={{ fontSize: '0.95rem' }}>
-                MESA <span className="brand-script">administration</span>
-              </div>
+              <span className="editorial-eyebrow">MESA &bull; Owner workspace</span>
+              <h1 className="owner-page-title">{currentTab.label}</h1>
+              <p className="owner-page-subtitle">{currentTab.description}</p>
             </div>
 
             <div className="terminal-actions">
@@ -113,7 +116,7 @@ export function OwnerHome() {
                 onClick={() => setIsPinModalOpen(true)}
                 title="Switch floor operator via 4-digit PIN"
               >
-                Switch Operator
+                Switch operator
               </button>
               <button
                 className="action-pill"
@@ -121,12 +124,11 @@ export function OwnerHome() {
                 onClick={lockScreen}
                 title="Lock terminal screen immediately"
               >
-                Lock Station
+                Lock
               </button>
             </div>
           </header>
 
-          {/* ── Tab Navigation ──────────────────────────────────── */}
           {/* ── Analytics Toolbar (shared by Overview & Reports) ── */}
           <div className="owner-content-transition" key={activeTab}>
           <Suspense fallback={<div className="mgmt-empty" role="status">Loading section…</div>}>
@@ -183,9 +185,10 @@ export function OwnerHome() {
 
           <footer className="owner-station-strip no-print">
             <span className="owner-station-meta">
+              <StaffAvatar name={session?.staff?.fullName} photoUrl={session?.staff?.photoUrl} size="sm" />
               {session?.staff?.fullName || 'Operator'} &bull;{' '}
-              <span style={{ textTransform: 'uppercase' }}>{session?.staff?.role || 'admin'}</span> &bull;{' '}
-              {shiftRemainingFormatted || 'Shift In Progress'}
+              <span className="owner-role">{session?.staff?.role || 'admin'}</span> &bull;{' '}
+              {shiftRemainingFormatted || 'Shift in progress'}
             </span>
             <button className="quiet-link" type="button" onClick={logout}>
               Sign out &rarr;

@@ -41,23 +41,22 @@ export function LoginPage({ onOpenOwner }) {
             Refined operations, <em>effortless</em> hospitality.
           </h1>
           <p>
-            An understated operational suite engineered for contemporary dining rooms.
-            Floor management, kitchen routing, and intelligence unified in pure monochrome.
+            Table ordering, the cashier counter, the kitchen pass and owner analytics in one place.
           </p>
         </div>
 
         <div className="shift-note">
           <span className="status-dot" aria-hidden="true" />
-          <span>Station Terminal Ready &bull; 6-Hr Shift Mode</span>
+          <span>Shifts last 6 hours &bull; PIN unlock in between</span>
         </div>
       </section>
 
       <section className="auth-panel">
         <div className="login-card">
-          <span className="editorial-eyebrow">Terminal Access</span>
-          <h2>Staff Sign-In</h2>
+          <span className="editorial-eyebrow">Staff access</span>
+          <h2>Sign in</h2>
           <p className="login-intro">
-            Provide your floor credentials to authenticate this terminal and initialize your shift.
+            Use your staff email and password. You will go straight to your station.
           </p>
 
           {session && !isVerifying ? (
@@ -67,18 +66,18 @@ export function LoginPage({ onOpenOwner }) {
               style={{ width: '100%' }}
               onClick={() => onOpenOwner(session.staff.role)}
             >
-              Resume As {session.staff.fullName} &rarr;
+              Continue as {session.staff.fullName} &rarr;
             </button>
           ) : (
             <form className="login-form" onSubmit={handleSubmit}>
               <label className="field" htmlFor="email">
-                <span>Staff Account Email</span>
+                <span>Email</span>
                 <input
                   autoComplete="email"
                   id="email"
                   name="email"
                   onChange={(event) => setEmail(event.target.value)}
-                  placeholder="e.g. admin@gmail.com"
+                  placeholder="you@restaurant.com"
                   required
                   type="email"
                   value={email}
@@ -86,14 +85,13 @@ export function LoginPage({ onOpenOwner }) {
               </label>
 
               <label className="field" htmlFor="password">
-                <span>Master Password</span>
+                <span>Password</span>
                 <PasswordInput
                   autoComplete="current-password"
                   id="password"
                   minLength="1"
                   name="password"
                   onChange={(event) => setPassword(event.target.value)}
-                  placeholder="••••••••"
                   required
                   value={password}
                 />
@@ -109,7 +107,7 @@ export function LoginPage({ onOpenOwner }) {
                   onChange={(e) => setRemember(e.target.checked)}
                 />
                 <span>
-                  <strong>Remember this station</strong> (Keeps shift active across tab restarts)
+                  <strong>Remember this device</strong>. Stay signed in if the tab is closed.
                 </span>
               </label>
 
@@ -124,14 +122,14 @@ export function LoginPage({ onOpenOwner }) {
                 disabled={isSubmitting}
                 type="submit"
               >
-                {isSubmitting ? 'Authenticating…' : 'Enter Station Shift'}
+                {isSubmitting ? 'Signing in…' : 'Sign in'}
               </button>
             </form>
           )}
 
           <p className="login-footer">
-            Dedicated POS and KDS stations require master credentials once every 6 hours.
-            Subsequent access is authenticated via rapid numeric PIN.
+            Cashier and kitchen stations ask for a password once every 6 hours.
+            In between, staff unlock with their 4-digit PIN.
           </p>
         </div>
       </section>

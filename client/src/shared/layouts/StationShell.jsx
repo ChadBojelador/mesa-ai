@@ -2,6 +2,7 @@ import PropTypes from 'prop-types'
 import { useState } from 'react'
 import { useAuth } from '../../context/useAuth.js'
 import { PinPadModal } from '../../features/auth/PinPadModal.jsx'
+import { StaffAvatar } from '../components/StaffAvatar.jsx'
 import './station.css'
 
 const STATUS_LABELS = {
@@ -41,6 +42,10 @@ export function StationShell({ eyebrow, brandScript, tone = 'light', indicator, 
         </div>
         <div className="st-header-actions">
           {indicator}
+          <span className="st-operator">
+            <StaffAvatar name={session?.staff?.fullName} photoUrl={session?.staff?.photoUrl} size="sm" />
+            <span className="st-operator-name">{session?.staff?.fullName || 'Operator'}</span>
+          </span>
           <button className="st-pill" type="button" onClick={() => setIsPinOpen(true)}>
             Switch operator
           </button>

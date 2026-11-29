@@ -189,3 +189,56 @@ export function validateCategoryStatusToggle(body) {
   }
   return { isActive: body.isActive };
 }
+
+// ── Menu photos ─────────────────────────────────────────────────────────────
+
+export const MENU_IMAGE_MAX_BYTES = 3 * 1024 * 1024;
+
+const IMAGE_DATA_URL_RE = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/;
+const IMAGE_EXTENSIONS = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+
+/**
+ * Validate a menu photo sent as a base64 data URL ({ dataUrl }).
+ * Only JPEG, PNG and WebP up to 3 MB are accepted, and the decoded bytes
+ * must start with that format's signature so a renamed file is refused.
+ */
+export function validateMenuImageUpload(body) {
+  const dataUrl = typeof body?.dataUrl === "string" ? body.dataUrl.trim() : "";
+  const match = IMAGE_DATA_URL_RE.exec(dataUrl);
+  if (!match) {
+    throw createAuthError(
+      400,
+      "VALIDATION_ERROR",
+      "dataUrl must be a base64 JPEG, PNG or WebP image."
+    );
+  }
+
+  const contentType = match[1];
+  const buffer = Buffer.from(match[2], "base64");
+  if (buffer.length === 0 || buffer.length > MENU_IMAGE_MAX_BYTES) {
+    throw createAuthError(
+      400,
+      "VALIDATION_ERROR",
+      "Photos must be smaller than 3 MB."
+    );
+  }
+
+  const isJpeg = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  const isPng = buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  const isWebp =
+    buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buffer.subarray(8, 12).toString("ascii") === "WEBP";
+  const signatureOk =
+    (contentType === "image/jpeg" && isJpeg) ||
+    (contentType === "image/png" && isPng) ||
+    (contentType === "image/webp" && isWebp);
+  if (!signatureOk) {
+    throw createAuthError(
+      400,
+      "VALIDATION_ERROR",
+      "The file content does not match its image type."
+    );
+  }
+
+  return { buffer, contentType, extension: IMAGE_EXTENSIONS[contentType] };
+}
