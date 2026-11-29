@@ -1,5 +1,5 @@
 /*
-migration: 20261129120000_customer_order_tracking_broadcast.sql
+migration: 20261130120000_customer_order_tracking_broadcast.sql
 purpose: Push live order status to the customer tracking page.
   Customer phones are anonymous, so they cannot receive postgres_changes on
   orders (RLS only lets active staff read them). Instead, a trigger sends a
@@ -9,7 +9,7 @@ purpose: Push live order status to the customer tracking page.
   the tracking token can derive (the Express API hands it out with the order).
   The payload is a signal only (order ref and status); the page still loads
   the order from GET /api/orders/:orderRef.
-depends on: 20261129100000_cashier_kitchen_realtime.sql
+depends on: 20261129100000_cashier_kitchen_realtime.sql (orders realtime), 20261130110000_staff_photos.sql (order only)
 affected tables: orders (AFTER UPDATE trigger)
 notes: Uses public broadcast channels, so "Allow public access" must stay on in
   Supabase Realtime settings. If realtime.send is unavailable the trigger skips

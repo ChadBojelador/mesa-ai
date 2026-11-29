@@ -27,9 +27,7 @@ Migrations 8–14 were confirmed applied on 2026-11-29 with `supabase/checks/mig
 
 | 16 | `20261130110000_staff_photos.sql` | Add `staff_profiles.photo_url` and the public `staff-photos` Storage bucket (3 MB, JPEG/PNG/WebP). | Claude | 2026-11-30 | Pending | — |
 
-| 14 | `20261129100000_cashier_kitchen_realtime.sql` | Record cashier scan time in `confirm_order_payment`, lock lifecycle RPCs to the service role, and publish `orders` to Supabase Realtime for active staff. | Claude | 2026-11-29 | Pending | — |
-
-| 15 | `20261129120000_customer_order_tracking_broadcast.sql` | Broadcast order status changes on a per-order Realtime topic (`order-tracking:<sha256 of tracking token>`) so the customer tracking page updates live. | Claude | 2026-11-29 | Pending | — |
+| 17 | `20261130120000_customer_order_tracking_broadcast.sql` | Broadcast order status changes on a per-order Realtime topic (`order-tracking:<sha256 of tracking token>`) so the customer tracking page updates live. | Claude | 2026-11-29 | Pending | — |
 
 ## Seed Data
 

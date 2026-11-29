@@ -142,7 +142,7 @@ Returns the same customer-safe order shape plus status timestamps.
 }
 ```
 
-`realtimeTopic` is the public Supabase Realtime broadcast channel for this order. The `orders_broadcast_tracking_change` trigger (migration `20261129120000`) sends an `order_status_changed` event on it whenever the order or payment status changes. The tracking page refetches this endpoint on each event and polls every 5 seconds when realtime is unavailable (every 30 seconds while the channel is live).
+`realtimeTopic` is the public Supabase Realtime broadcast channel for this order. The `orders_broadcast_tracking_change` trigger (migration `20261130120000`) sends an `order_status_changed` event on it whenever the order or payment status changes. The tracking page refetches this endpoint on each event and polls every 5 seconds when realtime is unavailable (every 30 seconds while the channel is live).
 
 **Error:** `404 ORDER_NOT_FOUND`
 
