@@ -1,6 +1,7 @@
 import { supabase } from "../../config/supabase.js";
 import { createAuthError } from "../../lib/errors.js";
 import { STAFF_ORDER_COLUMNS, formatPaymentResult, formatStaffOrder } from "../../lib/staff-orders.js";
+import { isExpiredRow } from "../../lib/order-rules.js";
 import { createOrder, getCustomerMenu } from "../orders/orders.service.js";
 
 // Expire overdue unpaid orders so the cashier never sees one that can no longer be paid.
@@ -9,15 +10,25 @@ async function expireUnpaidOrders() {
   if (error) throw error;
 }
 
+// Run a read, and only when it returns an overdue unpaid order, expire it and
+// read again. The cashier screen polls these reads, and the background job and
+// pg_cron already expire orders every minute, so most reads skip the RPC.
+async function readWithExpiry(read, rowsOf) {
+  const first = await read();
+  if (first.error) throw first.error;
+  if (!rowsOf(first.data).some((row) => isExpiredRow(row))) return first.data;
+  await expireUnpaidOrders();
+  const second = await read();
+  if (second.error) throw second.error;
+  return second.data;
+}
+
 // Load one order for the cashier after a QR scan or typed reference.
 export async function getOrderForCashier(orderRef) {
-  await expireUnpaidOrders();
-  const { data, error } = await supabase
-    .from("orders")
-    .select(STAFF_ORDER_COLUMNS)
-    .eq("order_ref", orderRef)
-    .maybeSingle();
-  if (error) throw error;
+  const data = await readWithExpiry(
+    () => supabase.from("orders").select(STAFF_ORDER_COLUMNS).eq("order_ref", orderRef).maybeSingle(),
+    (row) => (row ? [row] : [])
+  );
   if (!data) throw createAuthError(404, "ORDER_NOT_FOUND", "No order matches that reference.");
   return formatStaffOrder(data);
 }
@@ -49,15 +60,17 @@ export async function createManualOrder(validated) {
 
 // List unpaid pending orders waiting at the counter, oldest first.
 export async function listPendingPayments() {
-  await expireUnpaidOrders();
-  const { data, error } = await supabase
-    .from("orders")
-    .select(STAFF_ORDER_COLUMNS)
-    .eq("order_status", "pending")
-    .eq("payment_status", "unpaid")
-    .order("created_at", { ascending: true })
-    .limit(50);
-  if (error) throw error;
+  const data = await readWithExpiry(
+    () =>
+      supabase
+        .from("orders")
+        .select(STAFF_ORDER_COLUMNS)
+        .eq("order_status", "pending")
+        .eq("payment_status", "unpaid")
+        .order("created_at", { ascending: true })
+        .limit(50),
+    (rows) => rows || []
+  );
   return (data || []).map(formatStaffOrder);
 }
 

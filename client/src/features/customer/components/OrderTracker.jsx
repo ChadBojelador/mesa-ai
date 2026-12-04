@@ -16,6 +16,8 @@ import { subscribeToOrderTracking } from '../trackingRealtime.js'
 // poll covers any missed broadcast.
 const POLL_MS = 5000
 const LIVE_SAFETY_POLL_MS = 30000
+// After a 429, wait before asking again instead of adding to the limit.
+const RATE_LIMITED_POLL_MS = 30000
 
 function formatCountdown(ms) {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000))
@@ -47,6 +49,7 @@ export function OrderTracker({ tableLabel, orderRef, trackingToken, onBackToMenu
     async function poll() {
       window.clearTimeout(timer)
       if (stopped) return
+      let rateLimited = false
       try {
         const next = await getTrackedOrder(orderRef, trackingToken)
         if (cancelled) return
@@ -58,13 +61,14 @@ export function OrderTracker({ tableLabel, orderRef, trackingToken, onBackToMenu
         }
       } catch (err) {
         if (cancelled) return
+        rateLimited = err.status === 429
         setError(err)
         if (err.status === 403 || err.status === 404) {
           stopped = true
           return
         }
       }
-      const base = liveRef.current ? LIVE_SAFETY_POLL_MS : POLL_MS
+      const base = rateLimited ? RATE_LIMITED_POLL_MS : liveRef.current ? LIVE_SAFETY_POLL_MS : POLL_MS
       timer = window.setTimeout(poll, document.hidden ? base * 3 : base)
     }
 

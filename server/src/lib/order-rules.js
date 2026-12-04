@@ -8,6 +8,9 @@ export const VALID_TRANSITIONS = new Map([
 export function isValidStatusTransition(from, to) { return VALID_TRANSITIONS.get(from)?.has(to) ?? false; }
 export function canEnterKitchen(order) { return order.paymentStatus === "paid" && order.orderStatus === "confirmed"; }
 export function isExpired(order, now = new Date()) { return order.paymentStatus === "unpaid" && order.orderStatus === "pending" && !!order.expiresAt && new Date(order.expiresAt) <= now; }
+// Same rule for a raw orders row (snake_case). Reads use it to call expire_unpaid_orders()
+// only when a fetched order is actually overdue, instead of on every poll.
+export function isExpiredRow(row, now = new Date()) { return !!row && isExpired({ paymentStatus: row.payment_status, orderStatus: row.order_status, expiresAt: row.expires_at }, now); }
 export function hasTrackingPermission(expectedToken, suppliedToken) { return typeof suppliedToken === "string" && suppliedToken === expectedToken; }
 export function canCreatePayment(order) { return order.paymentStatus === "unpaid" && order.orderStatus === "pending"; }
 

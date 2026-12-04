@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { supabase } from "../../config/supabase.js";
 import { env } from "../../config/server-config.js";
+import { isExpiredRow } from "../../lib/order-rules.js";
 
 // Convert PostgreSQL numeric values into JSON numbers.
 function toNumber(value) {
@@ -131,22 +132,33 @@ export async function createOrder(validated) {
 }
 
 // Fetch an order by reference and return only customer-safe fields.
-export async function getOrderByReference(orderRef, trackingToken) {
-  // Release overdue unpaid orders first, so the phone never shows a stale "Pending".
-  const { error: expiryError } = await supabase.rpc("expire_unpaid_orders");
-  if (expiryError) throw expiryError;
+const CUSTOMER_ORDER_COLUMNS =
+  "order_ref,order_status,payment_status,subtotal,total,expires_at,created_at,confirmed_at,preparing_at,ready_at,completed_at,cancelled_at,dining_tables(table_code,label),order_items(item_name,quantity,unit_price,line_total,notes)";
 
-  const { data, error } = await supabase
+function fetchTrackedOrder(orderRef, trackingToken) {
+  return supabase
     .from("orders")
-    .select(
-      "order_ref,order_status,payment_status,subtotal,total,expires_at,created_at,confirmed_at,preparing_at,ready_at,completed_at,cancelled_at,dining_tables(table_code,label),order_items(item_name,quantity,unit_price,line_total,notes)"
-    )
+    .select(CUSTOMER_ORDER_COLUMNS)
     .eq("order_ref", orderRef)
     .eq("tracking_token", trackingToken)
     .maybeSingle();
+}
 
+export async function getOrderByReference(orderRef, trackingToken) {
+  let { data, error } = await fetchTrackedOrder(orderRef, trackingToken);
   if (error) throw error;
   if (!data) return null;
+
+  // The phone polls this often, so the expiry RPC only runs when this order is
+  // overdue (the background job and pg_cron handle the rest). Then re-read it,
+  // so the phone never shows a stale "Pending".
+  if (isExpiredRow(data)) {
+    const { error: expiryError } = await supabase.rpc("expire_unpaid_orders");
+    if (expiryError) throw expiryError;
+    ({ data, error } = await fetchTrackedOrder(orderRef, trackingToken));
+    if (error) throw error;
+    if (!data) return null;
+  }
 
   return {
     ...formatOrder(

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canCreatePayment, canEnterKitchen, hasTrackingPermission, isExpired, isValidStatusTransition } from "../src/lib/order-rules.js";
+import { canCreatePayment, canEnterKitchen, hasTrackingPermission, isExpired, isExpiredRow, isValidStatusTransition } from "../src/lib/order-rules.js";
 import { verifyWebhookSignature } from "../src/lib/webhook.js";
 import crypto from "node:crypto";
 
@@ -32,4 +32,15 @@ test("webhook signatures use timing-safe HMAC verification", () => {
 test("customer tracking requires the possession token", () => {
   assert.equal(hasTrackingPermission("b1b5ebda-b079-4ae1-a24d-0d76d76e1a94", "b1b5ebda-b079-4ae1-a24d-0d76d76e1a94"), true);
   assert.equal(hasTrackingPermission("b1b5ebda-b079-4ae1-a24d-0d76d76e1a94", "other"), false);
+});
+
+test("database rows use the same expiry rule, so reads only call expire_unpaid_orders when needed", () => {
+  const now = new Date("2026-12-05T04:00:00Z");
+  const row = { order_status: "pending", payment_status: "unpaid", expires_at: "2026-12-05T03:59:59Z" };
+  assert.equal(isExpiredRow(row, now), true);
+  assert.equal(isExpiredRow({ ...row, expires_at: "2026-12-05T04:00:01Z" }, now), false);
+  assert.equal(isExpiredRow({ ...row, payment_status: "paid", order_status: "confirmed" }, now), false);
+  assert.equal(isExpiredRow({ ...row, order_status: "expired" }, now), false);
+  assert.equal(isExpiredRow({ ...row, expires_at: null }, now), false);
+  assert.equal(isExpiredRow(null, now), false);
 });

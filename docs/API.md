@@ -6,6 +6,19 @@ Sections: customer and order endpoints (below), [Staff authentication](#staff-au
 
 **Test status:** The customer and order endpoints below are tested and passing.
 
+Responses over 1 KB are gzip-compressed when the client sends `Accept-Encoding: gzip`.
+
+**Customer rate limits** (15-minute window, `429 RATE_LIMITED` when exceeded). Diners on the restaurant Wi-Fi share one public IP, so the per-IP limits cover the whole dining room:
+
+| Endpoint | Limit |
+| --- | --- |
+| `GET /customer/tables/:tableCode`, `GET /customer/menu` | 600 per IP |
+| `POST /orders` | 120 per IP |
+| `GET /orders/:orderRef` | 300 per IP and order, and 3000 per IP |
+| `POST /orders/:orderRef/cancel` | 20 per IP and order, and 3000 per IP (shared with tracking) |
+
+After a `429` the tracking page waits 30 seconds before polling again.
+
 ## GET `/api/customer/tables/:tableCode` — **Tested**
 
 Returns an active dining table.
@@ -343,7 +356,7 @@ Body `{ "status": "preparing" | "ready" | "completed" }`. Allowed moves: confirm
 
 ### Unpaid-order expiry job
 
-The server calls `expire_unpaid_orders()` every minute from `server/src/jobs/expire-unpaid-orders.job.js`, starting when it boots, so unpaid orders expire even when no cashier screen is open. The cashier endpoints and the customer order lookup also expire overdue orders on demand, and `cancel_unpaid_order()` does the same before it checks the order.
+The server calls `expire_unpaid_orders()` every minute from `server/src/jobs/expire-unpaid-orders.job.js`, starting when it boots, so unpaid orders expire even when no cashier screen is open. The cashier endpoints and the customer order lookup also expire overdue orders on demand: they read first, and call `expire_unpaid_orders()` (then read again) only when a returned order is pending, unpaid and past `expires_at`. `pg_cron` runs the same function every minute. Also, `cancel_unpaid_order()` does the same before it checks the order.
 
 ### Realtime
 
