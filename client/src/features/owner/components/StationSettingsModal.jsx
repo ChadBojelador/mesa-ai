@@ -76,29 +76,31 @@ function AdminPinSection() {
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState(null)
 
-  const loadStaff = useCallback(async () => {
-    try {
-      const res = await getStaff()
-      const list = (res.staff || []).filter((s) => s.isActive)
-      setStaffList(list)
-      if (list.length > 0 && !selectedId) setSelectedId(list[0].id)
-    } catch {
-      // silent
-    } finally {
-      setLoading(false)
-    }
-  }, [selectedId])
+  // Load the active roster; keep the current pick, or pick the first member.
+  // Load failures stay silent: the section then shows "No active staff found."
+  const loadStaff = useCallback(
+    () =>
+      getStaff()
+        .then((res) => {
+          const list = (res.staff || []).filter((s) => s.isActive)
+          setStaffList(list)
+          setSelectedId((current) => current || list[0]?.id || '')
+        })
+        .catch(() => {}),
+    []
+  )
 
   useEffect(() => {
-    loadStaff()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    loadStaff().finally(() => setLoading(false))
+  }, [loadStaff])
 
-  // Reset pin fields when staff selection changes
-  useEffect(() => {
+  // Picking another staff member clears the PIN fields and the last message.
+  function selectStaff(id) {
+    setSelectedId(id)
     setPin('')
     setClearPin(false)
     setStatus(null)
-  }, [selectedId])
+  }
 
   const selectedMember = staffList.find((s) => s.id === selectedId)
 
@@ -147,7 +149,7 @@ function AdminPinSection() {
           <select
             className="form-input"
             value={selectedId}
-            onChange={(e) => setSelectedId(e.target.value)}
+            onChange={(e) => selectStaff(e.target.value)}
             disabled={busy}
             aria-label="Select staff member"
           >

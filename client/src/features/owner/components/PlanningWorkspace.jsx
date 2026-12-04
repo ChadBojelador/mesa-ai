@@ -12,6 +12,8 @@ const units = ['g', 'ml', 'piece', 'pack', 'portion']
 const SETUP_TABS = [['ingredients', 'Ingredients & recipes'], ['suppliers', 'Suppliers'], ['counts', 'Stock counts'], ['events', 'Promotions & closures']]
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 const Field = ({ label, children }) => <label className="planning-field"><span>{label}</span>{children}</label>
+const fetchSetupLists = () => Promise.all([getIngredients(true), getSuppliers(true), getMenuItems({ includeInactive: false })])
+const fetchPlan = (horizonDays, forceRefresh) => postAiPlanning({ horizonDays, tz: 'Asia/Manila', sourceMode: 'live', forceRefresh })
 async function exportCsv(type, dateValue, horizonDays) { const href = URL.createObjectURL(await exportPlanningCsv({ type, date: dateValue, horizonDays })); const link = document.createElement('a'); link.href = href; link.download = type + '-' + dateValue + '.csv'; link.click(); URL.revokeObjectURL(href) }
 
 export function PlanningWorkspace() {
@@ -36,21 +38,26 @@ export function PlanningWorkspace() {
   // Which setup section a "Setup needed" link should bring into view once the setup view renders.
   const pendingSectionRef = useRef(null)
   const fail = (err) => setError(err?.message || 'The request could not be completed.')
-  const loadSetup = useCallback(async () => {
-    const [i, s, m] = await Promise.all([getIngredients(true), getSuppliers(true), getMenuItems({ includeInactive: false })])
-    setIngredients(i.ingredients || []); setSuppliers(s.suppliers || []); setMenuItems(m.items || [])
+  const applySetup = useCallback(([i, s, m]) => { setIngredients(i.ingredients || []); setSuppliers(s.suppliers || []); setMenuItems(m.items || []) }, [])
+  const loadSetup = useCallback(() => fetchSetupLists().then(applySetup), [applySetup])
+  const applyPlan = useCallback((result) => {
+    setPlanning(result)
+    setPrepDate((current) => result.facts.dailyPrep.some((day) => day.date === current) ? current : result.facts.dailyPrep[0]?.date || today())
   }, [])
+  // For refreshes from handlers; the horizon effect below does the first load.
   const loadPlan = useCallback(async (refresh = false) => {
     setLoading(true)
-    try {
-      const result = await postAiPlanning({ horizonDays: horizon, tz: 'Asia/Manila', sourceMode: 'live', forceRefresh: refresh })
-      setPlanning(result)
-      setPrepDate((current) => result.facts.dailyPrep.some((day) => day.date === current) ? current : result.facts.dailyPrep[0]?.date || today())
-    } catch (err) { fail(err) } finally { setLoading(false) }
-  }, [horizon])
+    try { applyPlan(await fetchPlan(horizon, refresh)) } catch (err) { fail(err) } finally { setLoading(false) }
+  }, [horizon, applyPlan])
   // Setup lists and acknowledgements load once; only the plan depends on the horizon.
-  useEffect(() => { Promise.all([loadSetup(), getPlanningAcknowledgements()]).then(([, ack]) => setAcks(new Set((ack.acknowledgements || []).map((item) => item.recommendationKey)))).catch(fail) }, [loadSetup])
-  useEffect(() => { loadPlan() }, [loadPlan])
+  useEffect(() => { Promise.all([fetchSetupLists(), getPlanningAcknowledgements()]).then(([lists, ack]) => { applySetup(lists); setAcks(new Set((ack.acknowledgements || []).map((item) => item.recommendationKey))) }).catch(fail) }, [applySetup])
+  // Loading is already true on mount and is set by the horizon buttons, so this
+  // effect only fetches. A newer horizon discards the older response.
+  useEffect(() => {
+    let current = true
+    fetchPlan(horizon, false).then((result) => { if (current) applyPlan(result) }).catch((err) => { if (current) fail(err) }).finally(() => { if (current) setLoading(false) })
+    return () => { current = false }
+  }, [horizon, applyPlan])
   useEffect(() => { if (selectedMenu) getRecipe(selectedMenu).then((result) => setRecipe(result.items.map((item) => ({ ingredientId: item.ingredientId, quantityPerServing: item.quantityPerServing })))).catch(fail) }, [selectedMenu])
   useEffect(() => {
     if (view !== 'setup' || !pendingSectionRef.current) return
@@ -90,7 +97,7 @@ export function PlanningWorkspace() {
     {view === 'setup' && setupTab === 'counts' && <StockCountPanel ingredients={ingredients} onChanged={setupChanged} onError={fail}/>}
     {view === 'setup' && setupTab === 'events' && <PlanningEventsPanel onChanged={() => { planStale.current = true }} onError={fail}/>}
     {view === 'plan' ? <section className="planning-board">
-      <header className="planning-hero"><div><h2>Service plan</h2><p>Verified prep, purchasing, and gross-profit guidance.</p></div><div className="planning-controls"><div className="planning-segment">{[30, 60, 90].map((day) => <button key={day} className={horizon === day ? 'is-active' : ''} onClick={() => setHorizon(day)}>{day} days</button>)}</div><button className="action-pill" onClick={() => loadPlan(true)}>Refresh</button></div></header>
+      <header className="planning-hero"><div><h2>Service plan</h2><p>Verified prep, purchasing, and gross-profit guidance.</p></div><div className="planning-controls"><div className="planning-segment">{[30, 60, 90].map((day) => <button key={day} className={horizon === day ? 'is-active' : ''} onClick={() => { if (day !== horizon) { setLoading(true); setHorizon(day) } }}>{day} days</button>)}</div><button className="action-pill" onClick={() => loadPlan(true)}>Refresh</button></div></header>
       {loading ? <div className="mgmt-empty">Building verified planning calculations…</div> : <><section className="planning-metrics"><Metric label="Expected orders" value={facts?.forecast.expectedOrders}/><Metric label="Gross sales" value={formatPhp(facts?.forecast.expectedGrossSales || 0)}/><Metric label="Gross profit" value={formatPhp(facts?.forecast.expectedGrossProfit || 0)}/><Metric label="Gross margin" value={(facts?.forecast.expectedGrossMarginPct || 0).toFixed(1) + '%'} note={(facts?.forecast.confidence || 'low') + ' confidence'}/></section>
       <Panel title="Act before service" text="Verified calculations, ordered by urgency."><div className="planning-actions">{actions.map((action) => <article className={'planning-action planning-action--' + action.severity} key={action.recommendationKey}><button className="planning-action__link" onClick={() => navigateAction(action)}>{action.text || action.message}</button><button disabled={acks.has(action.recommendationKey)} onClick={() => acknowledgePlanningRecommendation(action.recommendationKey).then(() => setAcks((old) => new Set(old).add(action.recommendationKey))).catch(fail)}>{acks.has(action.recommendationKey) ? 'Reviewed' : 'Review'}</button></article>)}</div></Panel>
       <Panel title="Prep sheet" text="Forecast for the selected operational day."><div className="planning-toolbar"><input aria-label="Prep date" type="date" value={prepDate} min={facts?.dailyPrep[0]?.date} max={facts?.dailyPrep.at(-1)?.date} onChange={(event) => setPrepDate(event.target.value)}/><button className="action-pill" onClick={() => exportCsv('prep', prepDate, horizon).catch(fail)}>Export</button><button className="action-pill" onClick={() => window.print()}>Print</button></div><div className="planning-ticket-list">{prep?.items?.map((item) => <div className="planning-ticket" key={item.menuItemId}><strong>{item.prepTarget}</strong><span>portions</span><p>{item.itemName}</p><em>{item.direction.replace('_', ' ')}</em></div>)}</div></Panel>
