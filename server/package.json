@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "nodemon src/index.js",
     "start": "node src/index.js",
-    "test": "node --test --import ./tests/setup-env.js tests/ai.test.js tests/analytics.test.js tests/critical-rules.test.js tests/expiry-job.test.js tests/inventory.test.js tests/manual-order.test.js tests/menu-images.test.js tests/order-cancel.test.js tests/order-tracking.test.js tests/planning-fixture.test.js tests/planning.test.js tests/staff-orders.test.js tests/staff-photos.test.js",
+    "test": "node --test --import ./tests/setup-env.js tests/ai.test.js tests/ai-reliability.test.js tests/analytics.test.js tests/critical-rules.test.js tests/expiry-job.test.js tests/inventory.test.js tests/manual-order.test.js tests/menu-images.test.js tests/order-cancel.test.js tests/order-tracking.test.js tests/planning-fixture.test.js tests/planning.test.js tests/staff-orders.test.js tests/staff-photos.test.js",
     "test:db": "node scripts/test-db.js",
     "test:critical": "node --test --import ./tests/setup-env.js tests/critical-rules.test.js tests/order-cancel.test.js",
     "test:fulfillment": "node --test --import ./tests/setup-env.js tests/staff-orders.test.js tests/expiry-job.test.js",

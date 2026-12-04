@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import PropTypes from 'prop-types'
 import { TwinOrbit } from '../../../shared/components/TwinOrbit.jsx'
 import {
@@ -15,6 +15,28 @@ const STARTER_PROMPTS = [
 ]
 
 const MAX_QUESTION_LEN = 500
+// Matches the server's history bound (4 questions and their answers).
+const MAX_HISTORY_MESSAGES = 8
+
+/** Badge text for where an AI answer came from. */
+function sourceLabel(meta) {
+  if (meta?.source === 'gemini') return 'Gemini Live'
+  if (meta?.source === 'backup') return 'Backup AI'
+  return 'Fallback Mode'
+}
+
+/** Plain-language reason shown when an answer came from the fallback. */
+function describeFallbackReason(reason) {
+  const code = String(reason || '')
+  if (!code) return ''
+  if (code === 'AI_NOT_CONFIGURED') return 'No AI provider is set up on the server, so this summary comes straight from your verified data.'
+  if (code.endsWith('_RATE_LIMITED') || code === 'AI_PROVIDERS_COOLING_DOWN') return 'The AI provider hit its usage limit, so this summary comes straight from your verified data. Try again in a minute.'
+  if (code.endsWith('_TIMEOUT') || code === 'AI_DEADLINE_EXCEEDED') return 'The AI took too long to respond, so this summary comes straight from your verified data.'
+  if (code === 'AI_BUSY') return 'Many people are asking right now, so this summary comes straight from your verified data.'
+  if (code === 'AI_DAILY_BUDGET_EXHAUSTED') return "Today's AI budget is used up, so this summary comes straight from your verified data."
+  if (code === 'AI_UNSAFE_OUTPUT') return 'The AI answer failed a wording check, so this summary comes straight from your verified data.'
+  return 'The AI service was unavailable, so this summary comes straight from your verified data.'
+}
 
 export function AiAdvisor({
   filter,
@@ -32,6 +54,32 @@ export function AiAdvisor({
   const [messages, setMessages] = useState([])
   const [qnaLoading, setQnaLoading] = useState(false)
   const [qnaError, setQnaError] = useState(null)
+  const threadRef = useRef(null)
+  const qnaAbortRef = useRef(null)
+
+  // Answers describe one filter, so a new date range or filter starts a new
+  // conversation instead of mixing old answers into the next question.
+  const filterKey = [
+    filter.from,
+    filter.to,
+    Boolean(filter.compare),
+    filter.categoryId,
+    filter.paymentMethod,
+    filter.sourceMode,
+  ].join('|')
+  const [threadFilterKey, setThreadFilterKey] = useState(filterKey)
+  if (threadFilterKey !== filterKey) {
+    setThreadFilterKey(filterKey)
+    setMessages([])
+    setQnaError(null)
+  }
+  // Abort a question still in flight when the filter changes or on unmount.
+  useEffect(() => () => qnaAbortRef.current?.abort(), [filterKey])
+
+  useEffect(() => {
+    const el = threadRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [messages, qnaLoading])
 
   const buildPayload = useCallback(
     (extra = {}) => ({
@@ -101,6 +149,7 @@ export function AiAdvisor({
   }, [fetchInsights, refreshNonce, localRetryCount])
 
   const handleAsk = async (promptText) => {
+    const fromInput = promptText === undefined
     const trimmed = (promptText ?? question).trim()
     if (!trimmed || qnaLoading) return
     if (trimmed.length > MAX_QUESTION_LEN) {
@@ -110,82 +159,200 @@ export function AiAdvisor({
 
     setQnaError(null)
     setQnaLoading(true)
-    const nextHistory = messages.slice(-6).map(({ role, content }) => ({ role, content }))
+    const history = messages
+      .slice(-MAX_HISTORY_MESSAGES)
+      .map(({ role, content }) => ({ role, content }))
     const userMsg = { role: 'user', content: trimmed }
     setMessages((prev) => [...prev, userMsg])
-    if (promptText === undefined) setQuestion('')
+    if (fromInput) setQuestion('')
 
+    const ac = new AbortController()
+    qnaAbortRef.current = ac
     try {
       const res = await postAiQna(
-        buildPayload({ question: trimmed, history: nextHistory }),
+        buildPayload({ question: trimmed, history }),
+        { signal: ac.signal },
       )
+      if (ac.signal.aborted) return
       setMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
           content: res.answer,
-          source: res.meta?.source || 'fallback',
+          meta: res.meta || { source: 'fallback' },
         },
       ])
     } catch (err) {
+      if (err.name === 'AbortError' || ac.signal.aborted) return
+      // An unanswered question must not be sent as history; hand it back so
+      // the owner can retry without retyping.
+      setMessages((prev) => prev.filter((msg) => msg !== userMsg))
+      if (fromInput) setQuestion(trimmed)
       setQnaError(err.message || 'Unable to answer question right now.')
     } finally {
-      setQnaLoading(false)
+      if (qnaAbortRef.current === ac) {
+        qnaAbortRef.current = null
+        setQnaLoading(false)
+      }
     }
   }
 
-  if (loading) {
-    return (
-      <div className="dashboard-skeleton">
-        <div className="loading-orbit-row"><TwinOrbit size="1.15rem" label="Loading AI advisor" /></div>
-        <div className="kpi-grid">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="kpi-cell">
-              <div className="skeleton-block skeleton-block--sm" />
-              <div className="skeleton-block skeleton-block--lg" />
-            </div>
-          ))}
-        </div>
-        <div className="skeleton-block skeleton-block--chart" />
-      </div>
-    )
+  const handleClearChat = () => {
+    qnaAbortRef.current?.abort()
+    qnaAbortRef.current = null
+    setQnaLoading(false)
+    setMessages([])
+    setQnaError(null)
   }
 
-  if (error) {
-    return (
-      <div className="dashboard-error-state">
-        <div className="mgmt-error">{error.message}</div>
-        <div className="dashboard-error-actions">
-          {error.type !== 'auth' && (
-            <button
-              type="button"
-              className="action-pill"
-              onClick={() => setLocalRetryCount((c) => c + 1)}
-            >
-              Try again
-            </button>
-          )}
-          {error.type === 'not-ready' && onSwitchToPreview && (
-            <button
-              type="button"
-              className="action-pill action-pill--solid"
-              onClick={onSwitchToPreview}
-            >
-              Show sample data
-            </button>
-          )}
-        </div>
-      </div>
-    )
-  }
-
-  const kpis = briefing?.facts?.kpis
-  const forecastFacts = forecast?.facts?.forecast
-  const sourceBadge =
-    briefing?.meta?.source === 'gemini' ? 'Gemini Live' : 'Fallback Mode'
+  const showChat = !error || error.type === 'server'
 
   return (
     <div className="ai-advisor">
+      {loading ? (
+        <InsightsSkeleton />
+      ) : error ? (
+        <div className="dashboard-error-state">
+          <div className="mgmt-error">{error.message}</div>
+          <div className="dashboard-error-actions">
+            {error.type !== 'auth' && (
+              <button
+                type="button"
+                className="action-pill"
+                onClick={() => setLocalRetryCount((c) => c + 1)}
+              >
+                Try again
+              </button>
+            )}
+            {error.type === 'not-ready' && onSwitchToPreview && (
+              <button
+                type="button"
+                className="action-pill action-pill--solid"
+                onClick={onSwitchToPreview}
+              >
+                Show sample data
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <Insights briefing={briefing} forecast={forecast} />
+      )}
+
+      {showChat && (
+        <section className="ai-card">
+          <div className="ai-card-header ai-chat-header">
+            <div>
+              <span className="editorial-eyebrow">Owner Q&amp;A &bull; Bounded Context</span>
+              <h3>Ask MESA AI</h3>
+            </div>
+            {messages.length > 0 && (
+              <button type="button" className="action-pill" onClick={handleClearChat}>
+                Clear chat
+              </button>
+            )}
+          </div>
+
+          <div className="ai-starter-chips">
+            {STARTER_PROMPTS.map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                className="action-pill"
+                disabled={qnaLoading}
+                onClick={() => handleAsk(prompt)}
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+
+          {(messages.length > 0 || qnaLoading) && (
+            <div className="ai-chat-thread" ref={threadRef} aria-live="polite">
+              {messages.map((msg, idx) => (
+                <div
+                  key={idx}
+                  className={`ai-chat-msg ${msg.role === 'user' ? 'ai-chat-msg--user' : 'ai-chat-msg--assistant'}`}
+                >
+                  <span className="ai-chat-role">
+                    {msg.role === 'user'
+                      ? 'Owner'
+                      : msg.meta?.source === 'builtin'
+                        ? 'MESA AI'
+                        : `MESA AI · ${sourceLabel(msg.meta)}`}
+                  </span>
+                  <p>{msg.content}</p>
+                  {msg.role === 'assistant' && msg.meta?.source === 'fallback' && msg.meta?.fallbackReason && (
+                    <span className="ai-chat-note">{describeFallbackReason(msg.meta.fallbackReason)}</span>
+                  )}
+                </div>
+              ))}
+              {qnaLoading && (
+                <div className="ai-chat-msg ai-chat-msg--assistant">
+                  <span className="ai-chat-role">MESA AI</span>
+                  <p className="ai-chat-pending">Thinking…</p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {qnaError && <div className="mgmt-error">{qnaError}</div>}
+
+          <form
+            className="ai-chat-form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              handleAsk()
+            }}
+          >
+            <input
+              type="text"
+              className="ai-chat-input"
+              value={question}
+              maxLength={MAX_QUESTION_LEN}
+              aria-label="Ask the AI advisor a question"
+              placeholder="Ask about gross profit, peak hours, kitchen times, payments, or menu items..."
+              onChange={(e) => setQuestion(e.target.value)}
+              disabled={qnaLoading}
+            />
+            <button
+              type="submit"
+              className="action-pill action-pill--solid"
+              disabled={qnaLoading || !question.trim()}
+            >
+              {qnaLoading ? 'Thinking...' : 'Ask AI'}
+            </button>
+          </form>
+        </section>
+      )}
+    </div>
+  )
+}
+
+function InsightsSkeleton() {
+  return (
+    <div className="dashboard-skeleton">
+      <div className="loading-orbit-row"><TwinOrbit size="1.15rem" label="Loading AI advisor" /></div>
+      <div className="kpi-grid">
+        {[1, 2, 3, 4].map((i) => (
+          <div key={i} className="kpi-cell">
+            <div className="skeleton-block skeleton-block--sm" />
+            <div className="skeleton-block skeleton-block--lg" />
+          </div>
+        ))}
+      </div>
+      <div className="skeleton-block skeleton-block--chart" />
+    </div>
+  )
+}
+
+function Insights({ briefing, forecast }) {
+  const kpis = briefing?.facts?.kpis
+  const forecastFacts = forecast?.facts?.forecast
+  const isLive = briefing?.meta?.source && briefing.meta.source !== 'fallback'
+
+  return (
+    <>
       {/* ── Verified Metrics Strip ── */}
       <div className="ai-section-head">
         <div>
@@ -193,10 +360,16 @@ export function AiAdvisor({
           <h2 className="ai-section-title">Executive Snapshot</h2>
         </div>
         <span
-          className={`ai-badge ${briefing?.meta?.source === 'gemini' ? 'ai-badge--live' : ''}`}
-          title={briefing?.meta?.fallbackReason ? `Fallback reason: ${briefing.meta.fallbackReason}` : undefined}
+          className={`ai-badge ${isLive ? 'ai-badge--live' : ''}`}
+          title={
+            briefing?.meta?.fallbackReason
+              ? describeFallbackReason(briefing.meta.fallbackReason)
+              : briefing?.meta?.model
+                ? `Model: ${briefing.meta.model}`
+                : undefined
+          }
         >
-          {sourceBadge}
+          {sourceLabel(briefing?.meta)}
         </span>
       </div>
 
@@ -295,74 +468,27 @@ export function AiAdvisor({
           )}
         </section>
       </div>
-
-      {/* ── Ask MESA AI (Q&A) ── */}
-      <section className="ai-card">
-        <div className="ai-card-header">
-          <span className="editorial-eyebrow">Owner Q&amp;A &bull; Bounded Context</span>
-          <h3>Ask MESA AI</h3>
-        </div>
-
-        <div className="ai-starter-chips">
-          {STARTER_PROMPTS.map((prompt) => (
-            <button
-              key={prompt}
-              type="button"
-              className="action-pill"
-              disabled={qnaLoading}
-              onClick={() => handleAsk(prompt)}
-            >
-              {prompt}
-            </button>
-          ))}
-        </div>
-
-        {messages.length > 0 && (
-          <div className="ai-chat-thread">
-            {messages.map((msg, idx) => (
-              <div
-                key={idx}
-                className={`ai-chat-msg ${msg.role === 'user' ? 'ai-chat-msg--user' : 'ai-chat-msg--assistant'}`}
-              >
-                <span className="ai-chat-role">
-                  {msg.role === 'user' ? 'Owner' : `MESA AI (${msg.source || 'verified'})`}
-                </span>
-                <p>{msg.content}</p>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {qnaError && <div className="mgmt-error">{qnaError}</div>}
-
-        <form
-          className="ai-chat-form"
-          onSubmit={(e) => {
-            e.preventDefault()
-            handleAsk()
-          }}
-        >
-          <input
-            type="text"
-            className="ai-chat-input"
-            value={question}
-            maxLength={MAX_QUESTION_LEN}
-            aria-label="Ask the AI advisor a question"
-            placeholder="Ask about gross profit, gross margin, peak hours, or menu performance..."
-            onChange={(e) => setQuestion(e.target.value)}
-            disabled={qnaLoading}
-          />
-          <button
-            type="submit"
-            className="action-pill action-pill--solid"
-            disabled={qnaLoading || !question.trim()}
-          >
-            {qnaLoading ? 'Thinking...' : 'Ask AI'}
-          </button>
-        </form>
-      </section>
-    </div>
+    </>
   )
+}
+
+const metaShape = PropTypes.shape({
+  source: PropTypes.string,
+  fallbackReason: PropTypes.string,
+  model: PropTypes.string,
+})
+
+Insights.propTypes = {
+  briefing: PropTypes.shape({
+    facts: PropTypes.object,
+    interpretation: PropTypes.object,
+    meta: metaShape,
+  }),
+  forecast: PropTypes.shape({
+    facts: PropTypes.object,
+    interpretation: PropTypes.object,
+    meta: metaShape,
+  }),
 }
 
 AiAdvisor.propTypes = {

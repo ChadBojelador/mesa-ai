@@ -31,6 +31,16 @@ if (process.env.NODE_ENV === "production" && (!process.env.CLIENT_URL || !/^http
   throw new Error("CLIENT_URL must be an HTTPS origin in production.");
 }
 
+function positiveInt(raw, fallback) {
+  const parsed = Number.parseInt(raw ?? "", 10);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function nonNegativeInt(raw, fallback) {
+  const parsed = Number.parseInt(raw ?? "", 10);
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
 export const env = {
   PORT: process.env.PORT || "5000",
   CLIENT_URL:
@@ -46,6 +56,17 @@ export const env = {
   GEMINI_MODEL:
     (process.env.GEMINI_MODEL || "gemini-2.5-flash").trim() ||
     "gemini-2.5-flash",
+  // Second Gemini model (separate quota) tried when the main one fails.
+  // Set to "none" to turn it off.
+  GEMINI_FALLBACK_MODEL: (process.env.GEMINI_FALLBACK_MODEL ?? "gemini-3.5-flash-lite").trim(),
+  // Optional backup provider: any OpenAI-compatible API (Groq by default).
+  AI_BACKUP_API_KEY: process.env.AI_BACKUP_API_KEY,
+  AI_BACKUP_BASE_URL: (process.env.AI_BACKUP_BASE_URL || "").trim(),
+  AI_BACKUP_MODEL: (process.env.AI_BACKUP_MODEL || "").trim(),
+  AI_MAX_CONCURRENCY: positiveInt(process.env.AI_MAX_CONCURRENCY, 8),
+  AI_REQUEST_TIMEOUT_MS: positiveInt(process.env.AI_REQUEST_TIMEOUT_MS, 12000),
+  // 0 means no daily limit.
+  AI_DAILY_TOKEN_BUDGET: nonNegativeInt(process.env.AI_DAILY_TOKEN_BUDGET, 0),
   ORDER_EXPIRY_MINUTES: (() => {
     const parsed = Number.parseInt(process.env.ORDER_EXPIRY_MINUTES || "20", 10);
     return Number.isInteger(parsed) && parsed > 0 ? parsed : 20;

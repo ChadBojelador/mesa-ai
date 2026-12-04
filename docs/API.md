@@ -584,18 +584,28 @@ Returns paginated recent orders for the audit table.
 
 All `/api/ai/*` endpoints require a valid Bearer token with `admin` role (`authenticate`, `requireRoles("admin")`) and are rate-limited to 30 requests/minute per staff account.
 
+AI calls go through a provider chain: `GEMINI_MODEL`, then the optional OpenAI-compatible backup (`AI_BACKUP_API_KEY`), then `GEMINI_FALLBACK_MODEL`. A provider that is rate limited, misconfigured, or times out twice in a row is skipped for a cooldown, so other owners do not wait on it. When no provider answers within about 24 seconds, the endpoints still return `200` with a deterministic answer built from verified data (`meta.source: "fallback"`, `meta.fallbackReason` says why, for example `GEMINI_RATE_LIMITED`, `AI_BUSY`, `AI_PROVIDERS_COOLING_DOWN`, `AI_DAILY_BUDGET_EXHAUSTED`, `AI_UNSAFE_OUTPUT`, `AI_NOT_CONFIGURED`).
+
 ### `GET /api/ai/status`
-Returns server AI readiness without exposing `GEMINI_API_KEY`.
+Returns server AI readiness and provider health without exposing any API key. Counters are per server process and reset on restart.
 
 **Response `200`:**
 ```json
 {
   "configured": true,
   "model": "gemini-2.5-flash",
-  "mode": "gemini",
-  "cacheEntries": 2
+  "mode": "ai",
+  "cacheEntries": 2,
+  "providers": [
+    { "name": "gemini", "kind": "gemini", "model": "gemini-2.5-flash", "configured": true, "available": false, "cooldownSeconds": 34, "lastErrorCode": "GEMINI_RATE_LIMITED", "lastErrorAt": "2026-12-05T08:10:00.000Z", "requests": 40, "failures": 3, "tokens": 31000 },
+    { "name": "groq", "kind": "backup", "model": "llama-3.3-70b-versatile", "configured": true, "available": true, "cooldownSeconds": 0, "lastErrorCode": null, "lastErrorAt": null, "requests": 3, "failures": 0, "tokens": 2400 }
+  ],
+  "usage": { "day": "2026-12-05", "requests": 43, "tokens": 33400, "dailyTokenBudget": null },
+  "concurrency": { "active": 1, "queued": 0, "max": 8 }
 }
 ```
+
+`meta` on briefing, forecast, Q&A, and planning responses: `source` is `"gemini"`, `"backup"`, or `"fallback"`; `provider` names the provider that answered (for example `gemini-fallback` or `groq`); `model` is the model that answered.
 
 ### `POST /api/ai/briefing`
 Returns verified backend KPIs, anomaly flags, and a Gemini-generated (or deterministic fallback) executive briefing.
@@ -617,7 +627,7 @@ Returns verified backend KPIs, anomaly flags, and a Gemini-generated (or determi
 **Response `200`:**
 - `facts`: `{ range, kpis, deltasPct, anomalies: { cancellationRatePct, flags[] }, performance }`
 - `interpretation`: `{ summary, alerts[], watchItems[] }`
-- `meta`: `{ source: "gemini" | "fallback", model, generatedAt, cached, sourceMode }`
+- `meta`: `{ source: "gemini" | "backup" | "fallback", fallbackReason?, provider?, model, generatedAt, cached, sourceMode }`
 
 ### `POST /api/ai/forecast`
 Returns backend baseline projections (`horizonDays`: 1–30, default 7) and read-only menu/promo recommendations.
@@ -638,15 +648,15 @@ staff roles receive `403 ROLE_FORBIDDEN`.
 
 Validation errors use `400 VALIDATION_ERROR`; unavailable event IDs use `404 PLANNING_EVENT_NOT_FOUND`. Missing inventory configuration is returned in `facts.setupWarnings`, not as a server error.
 - `interpretation`: `{ outlookSummary, peakHourAdvice, recommendations[] }`
-- `meta`: `{ source: "gemini" | "fallback", model, generatedAt, cached, sourceMode }`
+- `meta`: `{ source: "gemini" | "backup" | "fallback", fallbackReason?, provider?, model, generatedAt, cached, sourceMode }`
 
 ### `POST /api/ai/qna`
-Owner-only Q&A grounded in verified metrics. Validates `question` (required, max 500 chars) and caps `history` to the last 6 turns.
+Owner-only Q&A grounded in verified metrics. Validates `question` (required, max 500 chars). `history` keeps the last 8 messages, starting with an owner turn; earlier answers are cut to 1,500 characters. A first question (empty `history`) with the same filter and wording is answered from a 5-minute cache shared by all owners; fallback answers are not cached. Answers that use net profit or net margin wording are replaced with the fallback. A bare greeting, thanks, or "what can you do" gets a fixed reply listing the topics it can answer, with `meta.source: "builtin"`, `dataUsed: null`, and no model call.
 
 **Response `200`:**
-- `answer`: Plain-text explanation using gross profit / gross margin terminology.
-- `dataUsed`: Compact verified metrics snapshot used to answer.
-- `meta`: `{ source: "gemini" | "fallback", model, generatedAt, sourceMode }`
+- `answer`: Plain text (Markdown removed; may contain line breaks and `•` bullets) using gross profit / gross margin terminology.
+- `dataUsed`: Verified metrics given to the model: `{ range, comparisonRange, kpis, deltasPct, anomalies, paymentBreakdown, peakHours (busiest 6), menuEngineering, performance: { cashier, kitchen, orderOutcomes } }`. `deltasPct.grossMarginPct` is in percentage points; other deltas are percent changes.
+- `meta`: `{ source: "gemini" | "backup" | "fallback", fallbackReason?, provider?, model, generatedAt, cached, sourceMode }`
 
 ### AI Error Codes
 - `400 INVALID_DATE_RANGE` / `QUESTION_REQUIRED` / `QUESTION_TOO_LONG`

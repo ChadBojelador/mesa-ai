@@ -181,7 +181,7 @@ test("aiService.getBriefing rejects live mode with 501 when analytics adapter is
   );
 });
 
-test("aiService.askQuestion validates input, bounds history to 6 turns, and validates date range", async () => {
+test("aiService.askQuestion validates input, bounds history to 8 messages, and validates date range", async () => {
   let seenContents = null;
   const service = createAiService({
     gemini: {
@@ -233,8 +233,9 @@ test("aiService.askQuestion validates input, bounds history to 6 turns, and vali
 
   assert.equal(answer.meta.source, "gemini");
   assert.equal(answer.answer, "Gross margin is 61.93%.");
-  // 6 sanitized history turns + 1 current user question = 7
-  assert.equal(seenContents.length, 7);
+  // 8 sanitized history messages + 1 current user question = 9
+  assert.equal(seenContents.length, 9);
+  assert.equal(seenContents[0].role, "user");
 });
 
 test("planning interpretation accepts only verified action keys and falls back from unsafe claims", async () => {
