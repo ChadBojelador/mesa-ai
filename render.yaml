@@ -23,8 +23,16 @@ services:
         value: "22"
       - key: ORDER_EXPIRY_MINUTES
         value: "20"
+      # AI Advisor provider chain: GEMINI_MODEL, then the OpenRouter backup,
+      # then GEMINI_FALLBACK_MODEL. See docs/DEPLOYMENT_RENDER.md, "AI Advisor".
       - key: GEMINI_MODEL
-        value: gemini-2.5-flash
+        value: gemini-3.5-flash
+      - key: GEMINI_FALLBACK_MODEL
+        value: gemini-3.5-flash-lite
+      - key: AI_BACKUP_BASE_URL
+        value: https://openrouter.ai/api/v1
+      - key: AI_BACKUP_MODEL
+        value: baidu/ernie-5.5-flash-preview:free,nvidia/nemotron-3.5-super-vl:free,openrouter/free
       # Secrets: server only, never give them to the client service.
       - key: SUPABASE_URL
         sync: false
@@ -33,6 +41,9 @@ services:
       - key: SUPABASE_PUBLISHABLE_KEY
         sync: false
       - key: GEMINI_API_KEY
+        sync: false
+      # OpenRouter key (sk-or-v1-...). Optional: without it the chain skips the backup.
+      - key: AI_BACKUP_API_KEY
         sync: false
       # The client's exact HTTPS origin, no trailing slash,
       # e.g. https://mesa-ai-client.onrender.com. CORS allows only this origin.
