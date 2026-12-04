@@ -21,6 +21,7 @@ const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_RANGE_DAYS = 366;
 const PAGE_SIZE = 1000;
+const PAGE_CONCURRENCY = 4;
 const DATASET_TTL_MS = 15 * 1000;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -586,22 +587,52 @@ function throwDbError(error) {
   throw createAuthError(500, "ANALYTICS_QUERY_FAILED", "Failed to load analytics data.");
 }
 
-async function fetchOrders(db, from, to) {
+// The first page also returns the row count; the remaining pages are then
+// fetched in parallel (a few at a time) instead of one after another.
+export async function fetchOrders(db, from, to, { pageSize = PAGE_SIZE, concurrency = PAGE_CONCURRENCY } = {}) {
   const { startIso, endIso } = manilaRangeToUtc(from, to);
-  const rows = [];
-  for (let start = 0; ; start += PAGE_SIZE) {
-    const { data, error } = await db
+  const page = (start, withCount = false) =>
+    db
       .from("orders")
-      .select(ORDER_SELECT)
+      .select(ORDER_SELECT, withCount ? { count: "exact" } : undefined)
       .gte("created_at", startIso)
       .lt("created_at", endIso)
       .order("created_at", { ascending: true })
       .order("id", { ascending: true })
-      .range(start, start + PAGE_SIZE - 1);
-    if (error) throwDbError(error);
-    rows.push(...(data || []));
-    if (!data || data.length < PAGE_SIZE) return rows;
+      .range(start, start + pageSize - 1);
+
+  const first = await page(0, true);
+  if (first.error) throwDbError(first.error);
+  const pages = [first.data || []];
+  if (pages[0].length < pageSize) return pages[0];
+
+  // Without a count, fall back to reading page by page until a short page.
+  if (typeof first.count !== "number") {
+    for (let start = pageSize; ; start += pageSize) {
+      const { data, error } = await page(start);
+      if (error) throwDbError(error);
+      pages.push(data || []);
+      if (!data || data.length < pageSize) return pages.flat();
+    }
   }
+
+  const starts = [];
+  for (let start = pageSize; start < first.count; start += pageSize) starts.push(start);
+  for (let i = 0; i < starts.length; i += concurrency) {
+    const results = await Promise.all(starts.slice(i, i + concurrency).map((start) => page(start)));
+    for (const { data, error } of results) {
+      if (error) throwDbError(error);
+      pages.push(data || []);
+    }
+  }
+  // Orders created after the count was taken land on a page past the count;
+  // read on until a short page so none are dropped.
+  for (let start = pageSize * pages.length; pages.at(-1).length === pageSize; start += pageSize) {
+    const { data, error } = await page(start);
+    if (error) throwDbError(error);
+    pages.push(data || []);
+  }
+  return pages.flat();
 }
 
 async function fetchMenuItems(db) {

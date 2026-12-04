@@ -8,6 +8,7 @@ import {
   computeSummary,
   computeTrends,
   createAnalyticsService,
+  fetchOrders,
   manilaParts,
   manilaRangeToUtc,
   parseAnalyticsQuery,
@@ -199,14 +200,14 @@ test("computeRecentOrders sorts newest first and paginates", () => {
 });
 
 /** Minimal stand-in for the supabase-js query builder used by the service. */
-function fakeDb(tables) {
+function fakeDb(tables, { withCounts = false, onRead } = {}) {
   const calls = [];
   return {
     calls,
     from(name) {
       const state = { name, filters: [], rangeArgs: null };
       const builder = {
-        select() { return builder; },
+        select(_cols, opts) { state.withCount = opts?.count === "exact"; return builder; },
         gte(col, val) { state.filters.push((r) => new Date(r[col]) >= new Date(val)); return builder; },
         lt(col, val) { state.filters.push((r) => new Date(r[col]) < new Date(val)); return builder; },
         order() { return builder; },
@@ -214,8 +215,11 @@ function fakeDb(tables) {
         then(resolve, reject) {
           calls.push(state);
           let rows = (tables[name] || []).filter((r) => state.filters.every((f) => f(r)));
+          const count = rows.length;
           if (state.rangeArgs) rows = rows.slice(state.rangeArgs[0], state.rangeArgs[1] + 1);
-          return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
+          const result = { data: rows, error: null, count: state.withCount && withCounts ? count : null };
+          onRead?.(state);
+          return Promise.resolve(result).then(resolve, reject);
         },
       };
       return builder;
@@ -247,4 +251,31 @@ test("analytics service reads Supabase and builds the AI snapshot", async () => 
   assert.equal(snapshot.peakHours[0].hourLabel, "12:00");
 
   await assert.rejects(() => service.getSummary({ from: "bad", to: "2026-11-26" }), (e) => e.statusCode === 400);
+});
+
+test("fetchOrders reads every page in parallel after counting, in created_at order", async () => {
+  const day = "2026-11-25";
+  const rows = Array.from({ length: 25 }, (_, i) => ({ id: `o${String(i).padStart(2, "0")}`, created_at: `2026-11-25T0${Math.floor(i / 10)}:${String(i % 60).padStart(2, "0")}:00Z` }));
+  const db = fakeDb({ orders: rows }, { withCounts: true });
+  const result = await fetchOrders(db, day, day, { pageSize: 10, concurrency: 2 });
+  assert.deepEqual(result.map((r) => r.id), rows.map((r) => r.id));
+  assert.deepEqual(db.calls.map((c) => c.rangeArgs[0]), [0, 10, 20]);
+  assert.equal(db.calls[0].withCount, true, "only the first page asks for the count");
+  assert.equal(db.calls[1].withCount, false);
+});
+
+test("fetchOrders falls back to sequential pages without a count and keeps rows added after counting", async () => {
+  const day = "2026-11-25";
+  const make = (i) => ({ id: `o${String(i).padStart(2, "0")}`, created_at: `2026-11-25T01:${String(i).padStart(2, "0")}:00Z` });
+  const noCount = fakeDb({ orders: Array.from({ length: 20 }, (_, i) => make(i)) });
+  assert.equal((await fetchOrders(noCount, day, day, { pageSize: 10 })).length, 20);
+
+  // 20 rows when counted, then 5 more arrive before the last pages are read.
+  const table = Array.from({ length: 20 }, (_, i) => make(i));
+  let added = false;
+  const growing = fakeDb({ orders: table }, {
+    withCounts: true,
+    onRead: () => { if (!added) { added = true; table.push(...Array.from({ length: 5 }, (_, i) => make(20 + i))); } },
+  });
+  assert.equal((await fetchOrders(growing, day, day, { pageSize: 10, concurrency: 4 })).length, 25);
 });
