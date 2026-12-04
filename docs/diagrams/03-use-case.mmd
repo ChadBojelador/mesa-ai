@@ -1,0 +1,52 @@
+flowchart LR
+  C["Customer"]
+  K["Cashier"]
+  KS["Kitchen Staff"]
+  O["Owner / Admin"]
+  G["Gemini API"]
+  subgraph SYS["MESA-AI System"]
+    direction TB
+    U1(["Scan table QR and view menu"])
+    U2(["Manage cart and submit order"])
+    U3(["View order QR and reference"])
+    U4(["Track order status live"])
+    U5(["Sign in or switch staff by PIN"])
+    U6(["Look up order by QR or reference"])
+    U7(["Confirm cash or GCash payment"])
+    U8(["Issue receipt"])
+    U9(["View paid orders on kitchen display"])
+    U10(["Update preparation status"])
+    U11(["Manage menu, tables and staff"])
+    U12(["Print table QR codes"])
+    U13(["View dashboard and reports"])
+    U14(["Export reports to CSV"])
+    U15(["Get AI briefing and forecast"])
+    U16(["Ask AI business questions"])
+    U17(["Review inventory planning advice"])
+  end
+  C --- U1
+  C --- U2
+  C --- U3
+  C --- U4
+  K --- U5
+  K --- U6
+  K --- U7
+  K --- U8
+  KS --- U5
+  KS --- U9
+  KS --- U10
+  O --- U5
+  O --- U11
+  O --- U12
+  O --- U13
+  O --- U14
+  O --- U15
+  O --- U16
+  O --- U17
+  U15 --- G
+  U16 --- G
+  classDef actor fill:#eee,stroke:#111,stroke-width:2px,color:#111,font-weight:bold
+  classDef uc fill:#fff,stroke:#111,color:#111
+  class C,K,KS,O,G actor
+  class U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,U11,U12,U13,U14,U15,U16,U17 uc
+  style SYS fill:#fafafa,stroke:#111,stroke-width:2px

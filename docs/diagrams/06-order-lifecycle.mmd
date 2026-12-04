@@ -1,0 +1,12 @@
+stateDiagram-v2
+  direction LR
+  [*] --> Pending : customer submits order, unpaid
+  Pending --> Confirmed : cashier confirms payment, paid
+  Pending --> Expired : unpaid past timeout
+  Pending --> Cancelled : cancelled before payment
+  Confirmed --> Preparing : kitchen starts
+  Preparing --> Ready : kitchen finishes
+  Ready --> Completed : order served
+  Completed --> [*]
+  Expired --> [*]
+  Cancelled --> [*]

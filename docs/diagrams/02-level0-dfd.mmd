@@ -1,0 +1,75 @@
+flowchart TB
+  C["Customer"]
+  K["Cashier"]
+  KS["Kitchen Staff"]
+  O["Owner / Administrator"]
+  G["Google Gemini API"]
+
+  P1("1.0<br/>Browse Menu and<br/>Place Order")
+  P2("2.0<br/>Authenticate<br/>Staff")
+  P3("3.0<br/>Confirm<br/>Payment")
+  P4("4.0<br/>Prepare and<br/>Update Orders")
+  P5("5.0<br/>Track<br/>Order")
+  P6("6.0<br/>Manage Menu,<br/>Tables and Staff")
+  P7("7.0<br/>Generate Analytics<br/>and Reports")
+  P8("8.0<br/>AI Advisor and<br/>Inventory Planning")
+
+  D1[("D1 Menu Categories and Items")]
+  D2[("D2 Dining Tables")]
+  D3[("D3 Orders and Order Items")]
+  D4[("D4 Payments")]
+  D5[("D5 Order Status History")]
+  D6[("D6 Staff Profiles")]
+  D7[("D7 Ingredients, Recipes, Stock, Events")]
+
+  C -- "table code, cart" --> P1
+  P1 -- "menu, order ref, order QR" --> C
+  D1 -- "available items, prices" --> P1
+  D2 -- "table check" --> P1
+  P1 -- "new order: pending, unpaid" --> D3
+
+  K -- "credentials or PIN" --> P2
+  KS -- "credentials or PIN" --> P2
+  O -- "credentials" --> P2
+  D6 -- "role, active status" --> P2
+
+  K -- "order QR or ref, cash or GCash ref" --> P3
+  D3 -- "order and total" --> P3
+  P3 -- "payment record" --> D4
+  P3 -- "confirmed and paid" --> D3
+  P3 -- "status change" --> D5
+  P3 -- "receipt, change" --> K
+
+  D3 -- "paid orders" --> P4
+  P4 -- "kitchen tickets" --> KS
+  KS -- "preparing, ready, completed" --> P4
+  P4 -- "new status" --> D3
+  P4 -- "status change" --> D5
+
+  D3 -- "current status" --> P5
+  P5 -- "live status" --> C
+
+  O -- "menu, table, staff changes" --> P6
+  P6 -- "updates" --> D1
+  P6 -- "updates" --> D2
+  P6 -- "updates" --> D6
+
+  D3 -- "orders, items" --> P7
+  D4 -- "payments" --> P7
+  D5 -- "timestamps" --> P7
+  O -- "date range, filters" --> P7
+  P7 -- "dashboard, reports, CSV" --> O
+
+  P7 -- "verified metrics" --> P8
+  D7 -- "stock, recipes, events" --> P8
+  O -- "questions, planning inputs" --> P8
+  P8 -- "metrics and question" --> G
+  G -- "interpretation" --> P8
+  P8 -- "briefing, forecast, answers, reorder advice" --> O
+
+  classDef ext fill:#f4f4f4,stroke:#222,stroke-width:1.5px,color:#111
+  classDef proc fill:#fff,stroke:#111,stroke-width:2px,color:#111
+  classDef store fill:#fafafa,stroke:#666,color:#111
+  class C,K,KS,O,G ext
+  class P1,P2,P3,P4,P5,P6,P7,P8 proc
+  class D1,D2,D3,D4,D5,D6,D7 store

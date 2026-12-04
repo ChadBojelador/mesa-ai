@@ -1,0 +1,111 @@
+erDiagram
+  staff_profiles ||--o{ payments : "confirms"
+  staff_profiles ||--o{ order_status_history : "changes"
+  dining_tables ||--o{ orders : "places"
+  menu_categories ||--o{ menu_items : "groups"
+  menu_items ||--o{ order_items : "ordered as"
+  menu_items ||--o{ menu_item_recipes : "made with"
+  suppliers ||--o{ ingredients : "supplies"
+  ingredients ||--o{ menu_item_recipes : "used in"
+  ingredients ||--o{ inventory_adjustments : "adjusted by"
+  orders ||--|{ order_items : "contains"
+  orders ||--o{ order_status_history : "logs"
+  orders ||--o| payments : "paid by"
+  staff_profiles ||--o{ inventory_adjustments : "records"
+  staff_profiles ||--o{ planning_events : "creates"
+  staff_profiles ||--o{ advisor_recommendation_acknowledgements : "acknowledges"
+  staff_profiles {
+    uuid id PK
+    text full_name
+    user_role role
+    boolean is_active
+  }
+  dining_tables {
+    uuid id PK
+    text table_code UK
+    text label
+    boolean is_active
+  }
+  menu_categories {
+    uuid id PK
+    text name UK
+    integer sort_order
+  }
+  menu_items {
+    uuid id PK
+    uuid category_id FK
+    text name
+    numeric price
+    numeric cost_price
+    boolean is_available
+  }
+  orders {
+    uuid id PK
+    text order_ref UK
+    uuid table_id FK
+    order_status order_status
+    payment_status payment_status
+    numeric total
+    timestamptz created_at
+    timestamptz expires_at
+  }
+  order_items {
+    uuid id PK
+    uuid order_id FK
+    uuid menu_item_id FK
+    integer quantity
+    numeric unit_price
+    numeric unit_cost
+  }
+  order_status_history {
+    uuid id PK
+    uuid order_id FK
+    order_status from_status
+    order_status to_status
+    uuid changed_by FK
+    timestamptz created_at
+  }
+  payments {
+    uuid id PK
+    uuid order_id FK
+    payment_method method
+    numeric amount
+    text reference_number
+    uuid confirmed_by FK
+    timestamptz confirmed_at
+  }
+  suppliers {
+    uuid id PK
+    text name UK
+  }
+  ingredients {
+    uuid id PK
+    uuid supplier_id FK
+    text name UK
+    text base_unit
+    numeric par_level_quantity
+  }
+  menu_item_recipes {
+    uuid id PK
+    uuid menu_item_id FK
+    uuid ingredient_id FK
+    numeric quantity_per_serving
+  }
+  inventory_adjustments {
+    uuid id PK
+    uuid ingredient_id FK
+    numeric quantity_delta
+    uuid recorded_by FK
+  }
+  planning_events {
+    uuid id PK
+    planning_event_type event_type
+    date starts_on
+    numeric demand_adjustment_pct
+    uuid created_by FK
+  }
+  advisor_recommendation_acknowledgements {
+    uuid id PK
+    text recommendation_key
+    uuid acknowledged_by FK
+  }
