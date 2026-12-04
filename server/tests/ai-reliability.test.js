@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGeminiClient, supportsZeroThinkingBudget, thinkingConfigFor } from "../src/modules/ai/gemini.client.js";
-import { createOpenAiCompatibleClient, providerNameFromBaseUrl } from "../src/modules/ai/openai-compatible.client.js";
+import { createOpenAiCompatibleClient, parseModelList, providerNameFromBaseUrl, rateLimitResetMs } from "../src/modules/ai/openai-compatible.client.js";
 import { cooldownMsForError, createLlmRouter } from "../src/modules/ai/llm.router.js";
 import { buildDefaultProviders } from "../src/modules/ai/ai.providers.js";
 import { parseRetryAfterMs, toPlainText, trimToLastSentence } from "../src/modules/ai/llm-text.js";
@@ -170,6 +170,8 @@ test("backup client calls chat completions with a system message and JSON mode",
   let seen;
   const client = createOpenAiCompatibleClient({
     apiKey: "backup-key",
+    baseUrl: "https://api.mistral.ai/v1",
+    model: "mistral-small-latest, other-model",
     fetchFn: async (url, init) => {
       seen = { url, headers: init.headers, body: JSON.parse(init.body) };
       return {
@@ -178,8 +180,9 @@ test("backup client calls chat completions with a system message and JSON mode",
       };
     },
   });
-  assert.equal(client.name, "groq");
+  assert.equal(client.name, "mistral");
   assert.equal(client.kind, "backup");
+  assert.equal(client.model, "mistral-small-latest");
 
   const result = await client.complete({
     kind: "json",
@@ -187,10 +190,59 @@ test("backup client calls chat completions with a system message and JSON mode",
     contents: [{ role: "user", content: "q1" }, { role: "assistant", content: "a1" }, { role: "user", content: "q2" }],
   });
   assert.deepEqual(result, { value: { summary: "ok" }, totalTokens: 17 });
-  assert.equal(seen.url, "https://api.groq.com/openai/v1/chat/completions");
+  assert.equal(seen.url, "https://api.mistral.ai/v1/chat/completions");
   assert.equal(seen.headers.Authorization, "Bearer backup-key");
   assert.deepEqual(seen.body.response_format, { type: "json_object" });
   assert.deepEqual(seen.body.messages.map((m) => m.role), ["system", "user", "assistant", "user"]);
+  // Only OpenRouter understands these, so other providers never get them.
+  assert.equal(seen.body.model, "mistral-small-latest");
+  assert.equal(seen.body.models, undefined);
+  assert.equal(seen.body.reasoning, undefined);
+  assert.equal(seen.headers["X-Title"], undefined);
+});
+
+test("backup client defaults to OpenRouter with a model fallback list and reasoning off", async () => {
+  let seen;
+  const client = createOpenAiCompatibleClient({
+    apiKey: "or-key",
+    fetchFn: async (url, init) => {
+      seen = { url, headers: init.headers, body: JSON.parse(init.body) };
+      return {
+        ok: true,
+        json: async () => ({
+          model: "nvidia/nemotron-3.5-super-vl:free",
+          choices: [{ message: { content: "Peak is 12:00." }, finish_reason: "stop" }],
+          usage: { total_tokens: 9 },
+        }),
+      };
+    },
+  });
+  assert.equal(client.name, "openrouter");
+  assert.equal(client.model, "baidu/ernie-5.5-flash-preview:free");
+  assert.equal(client.attemptTimeoutMs, 20000);
+  const result = await client.complete({ kind: "text", contents: "q" });
+  assert.deepEqual(result, { value: "Peak is 12:00.", totalTokens: 9, model: "nvidia/nemotron-3.5-super-vl:free" });
+  assert.equal(seen.url, "https://openrouter.ai/api/v1/chat/completions");
+  assert.deepEqual(seen.body.models, ["baidu/ernie-5.5-flash-preview:free", "nvidia/nemotron-3.5-super-vl:free", "openrouter/free"]);
+  assert.deepEqual(seen.body.reasoning, { enabled: false });
+  assert.equal(seen.headers["X-Title"], "MESA AI");
+});
+
+test("backup client turns an OpenRouter 200 error body and X-RateLimit-Reset into a timed rate limit", async () => {
+  const resetAt = Date.now() + 40_000;
+  const client = createOpenAiCompatibleClient({
+    apiKey: "k",
+    fetchFn: async () => ({
+      ok: true,
+      json: async () => ({ error: { code: 429, message: "Rate limit exceeded: free-models-per-day", metadata: { headers: { "X-RateLimit-Reset": String(resetAt) } } } }),
+    }),
+  });
+  await assert.rejects(
+    () => client.generateText({ contents: "q" }),
+    (e) => e.code === "AI_BACKUP_RATE_LIMITED" && e.upstreamStatus === 429 && e.retryAfterMs > 35_000 && e.retryAfterMs <= 40_000
+  );
+  assert.equal(rateLimitResetMs({ get: (h) => (h === "x-ratelimit-reset" ? "1000" : null) }, null, 400_000), 600_000);
+  assert.deepEqual(parseModelList(" a, b ,a,, "), ["a", "b"]);
 });
 
 test("backup client maps 429 with Retry-After and names providers from their URL", async () => {
@@ -210,7 +262,7 @@ test("buildDefaultProviders orders Gemini, backup, then the second Gemini model"
   const names = (config) => buildDefaultProviders(config).map((p) => `${p.name}:${p.model}`);
   assert.deepEqual(
     names({ GEMINI_API_KEY: "g", GEMINI_MODEL: "gemini-2.5-flash", GEMINI_FALLBACK_MODEL: "gemini-3.5-flash-lite", AI_BACKUP_API_KEY: "b" }),
-    ["gemini:gemini-2.5-flash", "groq:llama-3.3-70b-versatile", "gemini-fallback:gemini-3.5-flash-lite"]
+    ["gemini:gemini-2.5-flash", "openrouter:baidu/ernie-5.5-flash-preview:free", "gemini-fallback:gemini-3.5-flash-lite"]
   );
   assert.deepEqual(names({ GEMINI_API_KEY: "g", GEMINI_MODEL: "gemini-2.5-flash", GEMINI_FALLBACK_MODEL: "none" }), ["gemini:gemini-2.5-flash"]);
   assert.deepEqual(
@@ -224,11 +276,11 @@ test("router fails over to the next provider and cools the failed one down for e
   const primary = fakeProvider("gemini", () => {
     throw providerError("GEMINI_RATE_LIMITED", { statusCode: 429, retryAfterMs: 20000 });
   });
-  const backup = fakeProvider("groq", () => ({ value: "From backup.", totalTokens: 10 }), { kind: "backup" });
+  const backup = fakeProvider("openrouter", () => ({ value: "From backup.", totalTokens: 10 }), { kind: "backup" });
   const router = createLlmRouter({ providers: [primary, backup], now: () => clock, logger: silentLogger });
 
   const first = await router.complete({ kind: "text", contents: "q" });
-  assert.deepEqual(first, { value: "From backup.", provider: "groq", providerKind: "backup", model: "groq-model", totalTokens: 10 });
+  assert.deepEqual(first, { value: "From backup.", provider: "openrouter", providerKind: "backup", model: "openrouter-model", totalTokens: 10 });
 
   // While cooling down, the next owner goes straight to the backup.
   await router.complete({ kind: "text", contents: "q" });
@@ -250,7 +302,7 @@ test("router does not cool a provider down for a one-off bad response", async ()
     if (n === 1) throw providerError("GEMINI_INVALID_JSON", { statusCode: 502 });
     return { value: { ok: true }, totalTokens: 1 };
   });
-  const backup = fakeProvider("groq", () => ({ value: { ok: "backup" }, totalTokens: 1 }), { kind: "backup" });
+  const backup = fakeProvider("openrouter", () => ({ value: { ok: "backup" }, totalTokens: 1 }), { kind: "backup" });
   const router = createLlmRouter({ providers: [flaky, backup], logger: silentLogger });
   assert.deepEqual((await router.complete({ kind: "json", contents: "q" })).value, { ok: "backup" });
   assert.deepEqual((await router.complete({ kind: "json", contents: "q" })).value, { ok: true });
@@ -266,7 +318,7 @@ test("router gives each attempt the remaining deadline and stops when time runs 
     clock += 12_000;
     throw providerError("GEMINI_TIMEOUT");
   });
-  const slowBackup = fakeProvider("groq", () => {
+  const slowBackup = fakeProvider("openrouter", () => {
     clock += 11_000;
     throw providerError("AI_BACKUP_TIMEOUT");
   }, { kind: "backup" });
@@ -357,7 +409,7 @@ test("router keeps a provider after one timeout but cools it down after two in a
     if (outcomes.shift() === "timeout") throw providerError("GEMINI_TIMEOUT");
     return { value: "gemini", totalTokens: 1 };
   });
-  const backup = fakeProvider("groq", () => ({ value: "backup", totalTokens: 1 }), { kind: "backup" });
+  const backup = fakeProvider("openrouter", () => ({ value: "backup", totalTokens: 1 }), { kind: "backup" });
   const router = createLlmRouter({ providers: [flaky, backup], logger: silentLogger });
 
   assert.equal((await router.complete({ contents: "q" })).value, "backup"); // timeout 1
@@ -388,11 +440,11 @@ test("askQuestion gives the model peak hours, kitchen and cashier times, and pay
 
 test("askQuestion reports which provider answered", async () => {
   const service = createAiService({
-    llm: { isConfigured: true, model: "gemini-2.5-flash", async complete() { return { value: "OK.", provider: "groq", providerKind: "backup", model: "llama" }; } },
+    llm: { isConfigured: true, model: "gemini-2.5-flash", async complete() { return { value: "OK.", provider: "openrouter", providerKind: "backup", model: "llama" }; } },
   });
   const res = await service.askQuestion({ ...PREVIEW, question: "How are sales?" });
   assert.equal(res.meta.source, "backup");
-  assert.equal(res.meta.provider, "groq");
+  assert.equal(res.meta.provider, "openrouter");
   assert.equal(res.meta.model, "llama");
 });
 
@@ -587,4 +639,28 @@ test("a bare greeting gets a short topic list without calling the model", async 
   }
   assert.equal(calls, 3);
   assert.match(buildFallbackQna("hello", {}), /^Hello! I'm MESA AI/);
+});
+
+test("router uses a provider's own attempt timeout, capped by the remaining deadline", async () => {
+  let clock = 0;
+  const gemini = fakeProvider("gemini", () => {
+    throw providerError("GEMINI_RATE_LIMITED", { statusCode: 429, retryAfterMs: 30000 });
+  });
+  const backup = fakeProvider("openrouter", () => ({ value: "ok", totalTokens: 1 }), { kind: "backup" });
+  backup.attemptTimeoutMs = 20_000;
+  const router = createLlmRouter({ providers: [gemini, backup], attemptTimeoutMs: 12_000, deadlineMs: 24_000, now: () => clock, logger: silentLogger });
+  await router.complete({ contents: "q" });
+  assert.equal(gemini.calls[0].timeoutMs, 12_000);
+  assert.equal(backup.calls[0].timeoutMs, 20_000);
+
+  clock = 0;
+  const slowFirst = fakeProvider("gemini", () => {
+    clock += 12_000;
+    throw providerError("GEMINI_TIMEOUT");
+  });
+  const backup2 = fakeProvider("openrouter", () => ({ value: "ok", totalTokens: 1 }), { kind: "backup" });
+  backup2.attemptTimeoutMs = 20_000;
+  const r2 = createLlmRouter({ providers: [slowFirst, backup2], attemptTimeoutMs: 12_000, deadlineMs: 24_000, now: () => clock, logger: silentLogger });
+  await r2.complete({ contents: "q" });
+  assert.equal(backup2.calls[0].timeoutMs, 12_000, "only 12s of the 24s deadline is left");
 });

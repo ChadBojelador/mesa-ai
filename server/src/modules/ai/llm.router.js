@@ -166,7 +166,8 @@ export function createLlmRouter({
           const result = await provider.complete({
             ...options,
             kind,
-            timeoutMs: Math.min(attemptTimeoutMs, remaining),
+            // A provider may set its own per-attempt limit (the slower backup does).
+            timeoutMs: Math.min(provider.attemptTimeoutMs ?? attemptTimeoutMs, remaining),
           });
           const tokens = Number(result?.totalTokens) || 0;
           st.tokens += tokens;
@@ -176,7 +177,8 @@ export function createLlmRouter({
             value: result.value,
             provider: provider.name,
             providerKind: provider.kind,
-            model: provider.model,
+            // A provider with its own fallback list reports the model that answered.
+            model: result.model ?? provider.model,
             totalTokens: tokens,
           };
         } catch (error) {

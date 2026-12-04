@@ -598,14 +598,14 @@ Returns server AI readiness and provider health without exposing any API key. Co
   "cacheEntries": 2,
   "providers": [
     { "name": "gemini", "kind": "gemini", "model": "gemini-2.5-flash", "configured": true, "available": false, "cooldownSeconds": 34, "lastErrorCode": "GEMINI_RATE_LIMITED", "lastErrorAt": "2026-12-05T08:10:00.000Z", "requests": 40, "failures": 3, "tokens": 31000 },
-    { "name": "groq", "kind": "backup", "model": "llama-3.3-70b-versatile", "configured": true, "available": true, "cooldownSeconds": 0, "lastErrorCode": null, "lastErrorAt": null, "requests": 3, "failures": 0, "tokens": 2400 }
+    { "name": "openrouter", "kind": "backup", "model": "baidu/ernie-5.5-flash-preview:free", "configured": true, "available": true, "cooldownSeconds": 0, "lastErrorCode": null, "lastErrorAt": null, "requests": 3, "failures": 0, "tokens": 2400 }
   ],
   "usage": { "day": "2026-12-05", "requests": 43, "tokens": 33400, "dailyTokenBudget": null },
   "concurrency": { "active": 1, "queued": 0, "max": 8 }
 }
 ```
 
-`meta` on briefing, forecast, Q&A, and planning responses: `source` is `"gemini"`, `"backup"`, or `"fallback"`; `provider` names the provider that answered (for example `gemini-fallback` or `groq`); `model` is the model that answered.
+`meta` on briefing, forecast, Q&A, and planning responses: `source` is `"gemini"`, `"backup"`, or `"fallback"`; `provider` names the provider that answered (for example `gemini-fallback` or `openrouter`); `model` is the model that answered (with an OpenRouter fallback list, whichever model in the list replied).
 
 ### `POST /api/ai/briefing`
 Returns verified backend KPIs, anomaly flags, and a Gemini-generated (or deterministic fallback) executive briefing.

@@ -59,10 +59,11 @@ export const env = {
   // Second Gemini model (separate quota) tried when the main one fails.
   // Set to "none" to turn it off.
   GEMINI_FALLBACK_MODEL: (process.env.GEMINI_FALLBACK_MODEL ?? "gemini-3.5-flash-lite").trim(),
-  // Optional backup provider: any OpenAI-compatible API (Groq by default).
+  // Optional backup provider: any OpenAI-compatible API (OpenRouter by default).
   AI_BACKUP_API_KEY: process.env.AI_BACKUP_API_KEY,
   AI_BACKUP_BASE_URL: (process.env.AI_BACKUP_BASE_URL || "").trim(),
   AI_BACKUP_MODEL: (process.env.AI_BACKUP_MODEL || "").trim(),
+  AI_BACKUP_TIMEOUT_MS: positiveInt(process.env.AI_BACKUP_TIMEOUT_MS, 20000),
   AI_MAX_CONCURRENCY: positiveInt(process.env.AI_MAX_CONCURRENCY, 8),
   AI_REQUEST_TIMEOUT_MS: positiveInt(process.env.AI_REQUEST_TIMEOUT_MS, 12000),
   // 0 means no daily limit.

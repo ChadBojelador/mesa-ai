@@ -227,7 +227,7 @@ GEMINI_MODEL=gemini-2.5-flash
 ORDER_EXPIRY_MINUTES=20
 ```
 
-The AI Advisor tries `GEMINI_MODEL`, then the optional backup provider (`AI_BACKUP_API_KEY`, any OpenAI-compatible API such as Groq), then `GEMINI_FALLBACK_MODEL` (default `gemini-3.5-flash-lite`). If none answers in time, it shows a summary built from verified data. See `server/.env.example` for the backup and traffic-limit settings.
+The AI Advisor tries `GEMINI_MODEL`, then the optional backup provider (`AI_BACKUP_API_KEY`, OpenRouter by default, or any other OpenAI-compatible API), then `GEMINI_FALLBACK_MODEL` (default `gemini-3.5-flash-lite`). If none answers in time, it shows a summary built from verified data. See `server/.env.example` for the backup and traffic-limit settings.
 
 `client/.env`
 

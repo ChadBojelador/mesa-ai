@@ -21,6 +21,7 @@ export function buildDefaultProviders(config = env) {
         apiKey: config.AI_BACKUP_API_KEY,
         baseUrl: config.AI_BACKUP_BASE_URL || DEFAULT_BACKUP_BASE_URL,
         model: config.AI_BACKUP_MODEL || DEFAULT_BACKUP_MODEL,
+        ...(config.AI_BACKUP_TIMEOUT_MS ? { attemptTimeoutMs: config.AI_BACKUP_TIMEOUT_MS } : {}),
       })
     );
   }
