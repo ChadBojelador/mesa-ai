@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
 import { getCustomerMenu, getCustomerTable, submitOrder } from '../../shared/api/customerApi.js'
 import { MenuView } from './components/MenuView.jsx'
 import { CartSheet } from './components/CartSheet.jsx'
-import { OrderTracker } from './components/OrderTracker.jsx'
 import {
   createIdempotencyKey,
   loadActiveOrder,
@@ -13,6 +12,12 @@ import {
 } from './customerStorage.js'
 import { formatPeso, MAX_LINES, MAX_QUANTITY } from './orderStatus.js'
 import './customer.css'
+
+// The tracker brings the QR library and, with Realtime on, supabase-js. Load it
+// only when an order exists, so the menu reaches the phone sooner. Opening the
+// cart prefetches it, so the tracker shows straight after submitting.
+const loadOrderTracker = () => import('./components/OrderTracker.jsx')
+const OrderTracker = lazy(() => loadOrderTracker().then((module) => ({ default: module.OrderTracker })))
 
 // Customer flow for one table: menu, cart, submit, then order QR and tracking.
 export function CustomerOrderPage({ tableCode }) {
@@ -153,6 +158,10 @@ export function CustomerOrderPage({ tableCode }) {
 
   const closeCart = useCallback(() => setIsCartOpen(false), [])
 
+  useEffect(() => {
+    if (isCartOpen || activeOrder) loadOrderTracker().catch(() => {})
+  }, [isCartOpen, activeOrder])
+
   function startNewOrder() {
     saveActiveOrder(tableCode, null)
     setActiveOrder(null)
@@ -186,13 +195,22 @@ export function CustomerOrderPage({ tableCode }) {
 
   if (view === 'order' && activeOrder) {
     return (
-      <OrderTracker
-        tableLabel={table?.label || tableCode}
-        orderRef={activeOrder.orderRef}
-        trackingToken={activeOrder.trackingToken}
-        onBackToMenu={() => setView('menu')}
-        onStartNewOrder={startNewOrder}
-      />
+      <Suspense
+        fallback={
+          <main className="cx-shell cx-center" aria-live="polite">
+            <p className="cx-script">MESA</p>
+            <p className="cx-eyebrow">Loading your order</p>
+          </main>
+        }
+      >
+        <OrderTracker
+          tableLabel={table?.label || tableCode}
+          orderRef={activeOrder.orderRef}
+          trackingToken={activeOrder.trackingToken}
+          onBackToMenu={() => setView('menu')}
+          onStartNewOrder={startNewOrder}
+        />
+      </Suspense>
     )
   }
 
