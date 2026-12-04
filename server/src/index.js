@@ -1,5 +1,6 @@
 import "dotenv/config";
 import dns from "node:dns";
+import compression from "compression";
 import cors from "cors";
 
 dns.setDefaultResultOrder("ipv4first");
@@ -27,6 +28,9 @@ const app = express();
 
 app.set("trust proxy", 1);
 app.use(requestLogger);
+// Gzip JSON responses over 1 KB (menus, analytics, planning). Smaller bodies
+// are sent as-is, since compressing them saves too little to be worth it.
+app.use(compression({ threshold: 1024 }));
 
 app.use(cors({
   origin: (origin, callback) => {

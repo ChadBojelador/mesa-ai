@@ -15,8 +15,9 @@ export function formatStaff(profile) {
 export async function getActiveStaffProfile(userId) {
   const { data: profile, error } = await supabase
     .from("staff_profiles")
-    // "*" keeps sign-in working before the staff-photos migration adds photo_url.
-    .select("*")
+    // Only what callers use: this runs on every authenticated request, and the
+    // row also holds the PIN hash and lockout data, which must not be loaded here.
+    .select("id,full_name,role,photo_url,is_active")
     .eq("id", userId)
     .maybeSingle();
 
