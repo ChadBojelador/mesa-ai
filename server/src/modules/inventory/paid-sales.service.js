@@ -148,12 +148,20 @@ export async function getPaidIngredientConsumption({ from, to, timeZone = "Asia/
   const orderItemSnapshots = await getPaidOrderItemSnapshots({ from, to });
   const menuItemSales = aggregatePaidMenuItemSales(orderItemSnapshots, { timeZone });
   if (menuItemSales.length === 0) return { menuItemSales, ingredientConsumption: [], missingRecipeMenuItems: [] };
-  const orderItemIds = orderItemSnapshots.map((item) => item.id);
-  let query = supabase.from("order_item_ingredient_consumptions").select("order_item_id,ingredient_id,quantity,confirmed_at").in("order_item_id", orderItemIds);
+  // Read by time range and keep only the paid snapshots above. Filtering with
+  // .in(order_item_id) puts every id in the URL, which fails past a few hundred.
+  const orderItemIds = new Set(orderItemSnapshots.map((item) => item.id));
+  let query = supabase.from("order_item_ingredient_consumptions").select("id,order_item_id,ingredient_id,quantity,confirmed_at");
   if (from) query = query.gte("confirmed_at", from);
   if (to) query = query.lt("confirmed_at", to);
-  const { data: consumptions, error } = await query;
-  if (error) throw error;
+  query = query.order("id", { ascending: true });
+  const consumptions = [];
+  for (let offset = 0; ; offset += SALES_QUERY_PAGE_SIZE) {
+    const { data, error } = await query.range(offset, offset + SALES_QUERY_PAGE_SIZE - 1);
+    if (error) throw error;
+    for (const entry of data || []) if (orderItemIds.has(entry.order_item_id)) consumptions.push(entry);
+    if (!data || data.length < SALES_QUERY_PAGE_SIZE) break;
+  }
   const consumptionOrderItems = new Set((consumptions || []).map((entry) => entry.order_item_id));
   const missingByMenuItem = new Map();
   for (const item of orderItemSnapshots) {

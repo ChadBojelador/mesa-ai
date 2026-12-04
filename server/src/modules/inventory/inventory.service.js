@@ -49,7 +49,8 @@ export async function listIngredients({ includeInactive = false } = {}) {
   if (!includeInactive) query = query.eq("is_active", true);
   const { data, error } = await query;
   if (error) throw error;
-  return Promise.all((data || []).map(async (row) => ({ ...formatIngredient(row), stock: await getIngredientStock(row.id, row) })));
+  const stocks = await getIngredientStocks(data || []);
+  return (data || []).map((row) => ({ ...formatIngredient(row), stock: stocks.get(row.id) }));
 }
 export async function createIngredient(input) {
   const { data, error } = await supabase.from("ingredients").insert({ name: input.name, base_unit: input.baseUnit, on_hand_quantity: input.onHandQuantity, par_level_quantity: input.parLevelQuantity, unit_cost: input.unitCost, supplier_id: input.supplierId ?? null, lead_time_days: input.leadTimeDays, is_active: input.isActive ?? true }).select(ingredientFields).single();
@@ -120,32 +121,46 @@ export function calculateStockLedger({ openingQuantity, adjustments, sales }) {
   return { calculatedOnHand: balance, latestPhysicalCountAt: latestCount?.recordedAt ?? null, countBaselineQuantity: latestCount?.balanceAfterCount ?? number(openingQuantity), adjustmentTotal, paidSalesConsumption, adjustmentsAfterCount, paidSalesConsumptionAfterCount };
 }
 
-async function loadIngredientSales(ingredientId, since) {
-  const consumption = await getPaidIngredientConsumption({ from: since });
-  return consumption.ingredientConsumption
-    .filter((entry) => entry.ingredientId === ingredientId)
-    .map((entry) => ({ id: entry.id, confirmedAt: entry.confirmedAt, quantity: entry.quantity }));
-}
-export async function getIngredientStock(ingredientId, providedIngredient = null) {
-  let ingredient = providedIngredient;
-  if (!ingredient) {
-    const { data, error } = await supabase.from("ingredients").select(ingredientFields).eq("id", ingredientId).maybeSingle();
+const ADJUSTMENT_PAGE_SIZE = 1_000;
+
+async function loadAdjustments(ingredientIds) {
+  const rows = [];
+  for (let offset = 0; ; offset += ADJUSTMENT_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("inventory_adjustments")
+      .select("id,ingredient_id,quantity_delta,reason,recorded_at")
+      .in("ingredient_id", ingredientIds)
+      .order("recorded_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(offset, offset + ADJUSTMENT_PAGE_SIZE - 1);
     if (error) throw error;
-    if (!data) throw createAuthError(404, "INGREDIENT_NOT_FOUND", "Ingredient not found.");
-    ingredient = data;
+    rows.push(...(data || []));
+    if (!data || data.length < ADJUSTMENT_PAGE_SIZE) break;
   }
-  const [{ data: adjustments, error: adjustmentsError }, sales] = await Promise.all([
-    supabase.from("inventory_adjustments").select("id,quantity_delta,reason,recorded_at").eq("ingredient_id", ingredientId).order("recorded_at", { ascending: true }),
-    loadIngredientSales(ingredientId, ingredient.created_at),
-  ]);
-  if (adjustmentsError) throw adjustmentsError;
-  const result = calculateStockLedger({ openingQuantity: ingredient.on_hand_quantity, adjustments, sales });
+  return rows;
+}
+
+function groupBy(rows, key) {
+  const groups = new Map();
+  for (const row of rows) {
+    const list = groups.get(row[key]) || [];
+    list.push(row);
+    groups.set(row[key], list);
+  }
+  return groups;
+}
+
+/** Shape one ingredient's ledger result. Pure, so the batch and single paths match. */
+export function buildIngredientStock(ingredient, adjustments = [], sales = []) {
+  const since = ingredient.created_at ? new Date(ingredient.created_at) : null;
+  const salesSinceCreated = since ? sales.filter((entry) => new Date(entry.confirmedAt) >= since) : sales;
+  const result = calculateStockLedger({ openingQuantity: ingredient.on_hand_quantity, adjustments, sales: salesSinceCreated });
   const openingQuantity = number(ingredient.on_hand_quantity);
   return {
     ...result,
     openingQuantity,
-    adjustmentCount: adjustments?.length ?? 0,
-    paidSalesLineCount: sales.length,
+    adjustmentCount: adjustments.length,
+    paidSalesLineCount: salesSinceCreated.length,
     calculationInputs: {
       openingQuantity,
       adjustmentTotal: result.adjustmentTotal,
@@ -154,4 +169,41 @@ export async function getIngredientStock(ingredientId, providedIngredient = null
       paidSalesConsumptionAfterCount: result.paidSalesConsumptionAfterCount,
     },
   };
+}
+
+/**
+ * Stock for many ingredients with one adjustments read and one paid-consumption
+ * read, instead of a full paid-sales scan per ingredient.
+ * @param {Array<object>} ingredients raw `ingredients` rows (need id, on_hand_quantity, created_at)
+ * @returns {Promise<Map<string, object>>} ingredient id → stock
+ */
+export async function getIngredientStocks(ingredients) {
+  const stocks = new Map();
+  if (!ingredients?.length) return stocks;
+  const ids = ingredients.map((ingredient) => ingredient.id);
+  const earliest = ingredients.reduce((min, ingredient) => (ingredient.created_at && (!min || ingredient.created_at < min) ? ingredient.created_at : min), null);
+  const [adjustments, consumption] = await Promise.all([
+    loadAdjustments(ids),
+    getPaidIngredientConsumption({ from: earliest || "1970-01-01T00:00:00.000Z" }),
+  ]);
+  const adjustmentsByIngredient = groupBy(adjustments, "ingredient_id");
+  const salesByIngredient = groupBy(
+    consumption.ingredientConsumption.map((entry) => ({ id: entry.id, ingredientId: entry.ingredientId, confirmedAt: entry.confirmedAt, quantity: entry.quantity })),
+    "ingredientId"
+  );
+  for (const ingredient of ingredients) {
+    stocks.set(ingredient.id, buildIngredientStock(ingredient, adjustmentsByIngredient.get(ingredient.id), salesByIngredient.get(ingredient.id)));
+  }
+  return stocks;
+}
+
+export async function getIngredientStock(ingredientId, providedIngredient = null) {
+  let ingredient = providedIngredient;
+  if (!ingredient) {
+    const { data, error } = await supabase.from("ingredients").select(ingredientFields).eq("id", ingredientId).maybeSingle();
+    if (error) throw error;
+    if (!data) throw createAuthError(404, "INGREDIENT_NOT_FOUND", "Ingredient not found.");
+    ingredient = data;
+  }
+  return (await getIngredientStocks([ingredient])).get(ingredient.id);
 }

@@ -25,7 +25,9 @@ export async function exportPlanning(req, res, next) { try {
   const type = req.query.type; const date = req.query.date;
   if (!["prep", "purchase"].includes(type)) throw createAuthError(400, "VALIDATION_ERROR", "type must be prep or purchase.");
   if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw createAuthError(400, "VALIDATION_ERROR", "date must use YYYY-MM-DD.");
-  const planning = await getPlanning({ horizonDays: 30, tz: "Asia/Manila", sourceMode: "live" });
+  // Match the horizon the owner is viewing, or a prep date past day 30 exports an empty sheet.
+  const horizonDays = req.query.horizonDays === undefined ? 30 : Number(req.query.horizonDays);
+  const planning = await getPlanning({ horizonDays, tz: "Asia/Manila", sourceMode: "live" });
   let rows;
   if (type === "prep") { const day = planning.facts.dailyPrep.find((entry) => entry.date === date); rows = [["Menu item", "Forecast portions", "Prep target", "Direction"], ...(day?.items || []).map((item) => [item.itemName, item.forecastQuantity.toFixed(2), item.prepTarget, item.direction])]; }
   else rows = [["Supplier", "Ingredient", "Unit", "On hand", "Lead-time use", "Par level", "Buy", "Lead time days", "Estimated cost"], ...planning.facts.restockBySupplier.flatMap((group) => group.items.map((item) => [group.supplierName, item.ingredientName, item.baseUnit, item.calculatedOnHand, item.projectedLeadTimeUse, item.parLevelQuantity, item.recommendedPurchaseQuantity, item.leadTimeDays, item.estimatedCost]))];

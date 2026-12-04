@@ -133,6 +133,20 @@ async function ensureValidToken(options) {
   }
 }
 
+/** Like request(), but returns the response body as a Blob (for file downloads such as CSV exports). */
+export async function requestBlob(path, options = {}) {
+  const finalOptions = await ensureValidToken(options)
+  const response = await fetch(`${API_URL}/api${path}`, finalOptions)
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null)
+    const error = new Error(getApiError(payload, 'The file could not be downloaded.'))
+    error.status = response.status
+    error.code = payload?.error?.code ?? null
+    throw error
+  }
+  return response.blob()
+}
+
 export async function request(path, options = {}) {
   const finalOptions = await ensureValidToken(options)
   const response = await fetch(`${API_URL}/api${path}`, finalOptions)

@@ -35,6 +35,8 @@ Migrations 8–14 were confirmed applied on 2026-11-29 and migrations 15–20 on
 | `001_dev_menu_and_tables.sql` | Seed 4 menu categories, 13 menu items, and 10 dining tables. | 2026-11-22 | DEV ONLY | Yes |
 | `002_dev_inventory_advisor_fixture.sql` | Seed realistic Inventory Advisor data after seed 001 and migrations 11–12. | Not applied | DEV ONLY | Yes |
 | `003_dev_staff_photos.sql` | Set demo staff photos (admin Bojelador, cashier, kitchen) to the images in `client/public/staff-photos/`. Run after migration 18 (`20261130110000_staff_photos.sql`). | Not applied | DEV ONLY | Yes |
+| `004_dev_order_history.sql` | Seed 16 weeks of order history (about 4,700 orders with payments, kitchen times and recipe consumption) plus supplier deliveries for the seed 002 ingredients. Run after seeds 001 and 002. | Not applied | DEV ONLY | Yes |
+| `005_dev_planning_setup.sql` | Complete the Inventory Advisor setup: 3 more suppliers (and one for Cooking oil), 22 ingredients with par levels, placeholder recipes for every active menu item seed 002 does not cover, and a physical count today for every active ingredient. Run after seed 002 and before seed 004. Rerun weekly to refresh counts. | Not applied | DEV ONLY | Yes |
 
 Seed data must never be run against production data.
 

@@ -12,7 +12,7 @@ All of these live in Planning → Inventory setup.
 6. Add dated promotions, closures, holidays, or large orders (Promotions & closures tab).
 7. Open Planning and resolve its setup warnings before relying on restock actions.
 
-The owner Planning screen covers steps 2, 3 and 5. Suppliers (1), counts (4) and events (6) are API-only for now (`/api/inventory/suppliers`, `/api/inventory/ingredients/:id/adjustments`, `/api/advisor/planning-events`; see `docs/API.md`). Seed 002 fills all of them for development.
+Every step has a tab under Planning → Inventory setup (Ingredients & recipes, Suppliers, Stock counts, Promotions & closures). Each "Setup needed" item on the Service plan links to the tab that fixes it. For development, seed 002 fills a small fixture and seed 005 completes the rest of the dev menu.
 
 Planning is decision support only. It never places an order or changes stock.
 
@@ -22,6 +22,10 @@ After applying migrations through `20261127110000_inventory_recipe_replacement.s
 
 1. `supabase/seed/001_dev_menu_and_tables.sql`
 2. `supabase/seed/002_dev_inventory_advisor_fixture.sql`
+3. `supabase/seed/005_dev_planning_setup.sql` (recipes for the rest of the menu, suppliers, par levels, today's counts). Its final `SELECT` should return three empty columns.
+4. Optional: `supabase/seed/004_dev_order_history.sql` (16 weeks of sales for a confident forecast). Run it after 005, so the history gets consumption for every recipe.
+
+Physical counts go stale after 7 days, so rerun seed 005 (or record counts in the Stock counts tab) to clear the "needs a physical count" warnings again.
 
 Sign in as an admin and open Planning. Verify a 30-day plan, the fixture promotion and closure, prep CSV, purchase CSV, acknowledgement, and (through the API) a physical count. Temporarily remove a recipe only in a disposable database to confirm the setup warning appears.
 

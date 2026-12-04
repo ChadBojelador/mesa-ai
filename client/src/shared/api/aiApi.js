@@ -1,4 +1,5 @@
 import { createApiClient } from './apiClient.js'
+import { loadStoredSession, requestBlob } from '../../features/auth/authClient.js'
 
 const request = createApiClient('/api/ai')
 
@@ -37,6 +38,16 @@ export function postAiPlanning(payload = {}, options = {}) {
 export function acknowledgePlanningRecommendation(key, note = '') {
   return request(`/planning/recommendations/${encodeURIComponent(key)}/acknowledgements`, {
     method: 'POST', body: JSON.stringify({ note }),
+  })
+}
+
+/** Download the prep or purchase CSV through the shared token-refresh path. */
+export function exportPlanningCsv({ type, date, horizonDays = 30 }) {
+  const token = loadStoredSession()?.accessToken
+  const query = new URLSearchParams({ type, date, horizonDays: String(horizonDays) })
+  return requestBlob(`/ai/planning/export?${query}`, {
+    method: 'GET',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
   })
 }
 
